@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 // Thong bao nho (snackbar) dung chung toan app
 export const useNotifyStore = defineStore('notify', () => {
@@ -7,7 +7,12 @@ export const useNotifyStore = defineStore('notify', () => {
   const text = ref('')
   const color = ref('success')
 
-  function show(message, type = 'success') {
+  async function show(message, type = 'success') {
+    // Dang hien thong bao cu -> tat roi bat lai de snackbar dem lai thoi gian tu dau
+    if (visible.value) {
+      visible.value = false
+      await nextTick()
+    }
     text.value = message
     color.value = type
     visible.value = true

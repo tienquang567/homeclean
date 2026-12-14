@@ -84,6 +84,15 @@ public static class TestHelpers
         return email;
     }
 
+    /// <summary>Tao Admin moi + dang nhap, tra ve token.</summary>
+    public static async Task<string> AdminTokenAsync(TestApiFactory factory, HttpClient client)
+    {
+        var email = await CreateAdminAsync(factory);
+        var res = await client.LoginAsync(email);
+        res.EnsureSuccessStatusCode();
+        return (await res.ReadJsonAsync()).GetProperty("accessToken").GetString()!;
+    }
+
     /// <summary>Tao token ky dung khoa test nhung da het han.</summary>
     public static string CreateExpiredToken(int userId, string role)
     {

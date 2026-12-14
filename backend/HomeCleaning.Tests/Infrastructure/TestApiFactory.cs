@@ -24,9 +24,13 @@ public class TestApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     internal TestApiFactory(int authPerMinute)
     {
         _authPerMinute = authPerMinute;
-        var dbName = "HomeCleaning_Test_" + Guid.NewGuid().ToString("N")[..8];
-        _connectionString = $"Server=.\\SQLEXPRESS;Database={dbName};Trusted_Connection=True;TrustServerCertificate=True";
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        _connectionString = $"Server=.\\SQLEXPRESS;Database=HomeCleaning_Test_{suffix};Trusted_Connection=True;TrustServerCertificate=True";
+        UploadsRoot = Path.Combine(Path.GetTempPath(), "HomeCleaning_TestUploads_" + suffix);
     }
+
+    /// <summary>Thu muc anh tai len rieng cho lan chay test (khong ghi vao wwwroot cua project), tu xoa khi xong.</summary>
+    public string UploadsRoot { get; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -34,6 +38,7 @@ public class TestApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:DefaultConnection", _connectionString);
         builder.UseSetting("Jwt:Key", JwtKey);
         builder.UseSetting("RateLimit:AuthPerMinute", _authPerMinute.ToString());
+        builder.UseSetting("Uploads:RootPath", UploadsRoot);
 
         builder.ConfigureServices(services =>
             // Nap controller thu nghiem (RoleProbeController) de kiem tra 403 theo vai tro
@@ -51,6 +56,7 @@ public class TestApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await base.DisposeAsync(); // dong host truoc de nha ket noi DB
         await using var db = CreateDb();
         await db.Database.EnsureDeletedAsync();
+        if (Directory.Exists(UploadsRoot)) Directory.Delete(UploadsRoot, recursive: true);
     }
 
     private AppDbContext CreateDb() =>

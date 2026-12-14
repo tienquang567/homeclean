@@ -1,5 +1,6 @@
 ﻿import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import 'vuetify/styles' // CSS nen cua Vuetify: reset, chu, lop tien ich (mb-4, d-flex, text-h5...)
 import '@mdi/font/css/materialdesignicons.css'
 import App from './App.vue'
 import router from './router'

@@ -12,6 +12,8 @@ obj/
 *.user
 *.suo
 appsettings.Development.json
+# Anh nguoi dung tai len (D39)
+backend/HomeCleaning.Api/wwwroot/uploads/
 
 # IDE / OS
 .idea/

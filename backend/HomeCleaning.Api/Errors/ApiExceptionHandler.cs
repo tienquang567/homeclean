@@ -18,6 +18,16 @@ public class ApiExceptionHandler : IExceptionHandler
             return true;
         }
 
+        // Request vuot gioi han kich thuoc (vi du file > 10 MB) hoac body hong -> loi cua client, khong phai 500
+        if (exception is BadHttpRequestException bad)
+        {
+            if (bad.StatusCode == StatusCodes.Status413PayloadTooLarge)
+                await ProblemResponses.WriteAsync(http, 413, "FILE_INVALID", "Tệp quá lớn.");
+            else
+                await ProblemResponses.WriteAsync(http, 400, "VALIDATION_FAILED", "Yêu cầu không hợp lệ.");
+            return true;
+        }
+
         _logger.LogError(exception, "Loi khong xu ly duoc tai {Path}", http.Request.Path);
         await ProblemResponses.WriteAsync(http, 500, "INTERNAL_ERROR", "Hệ thống đang gặp lỗi. Vui lòng thử lại sau.");
         return true;

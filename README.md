@@ -101,3 +101,7 @@ Test chạy API thật trong bộ nhớ trên database riêng `HomeCleaning_Test
 ## Bí mật (không commit)
 
 Chuỗi kết nối riêng, khoá JWT và mật khẩu Admin seed dùng `dotnet user-secrets` hoặc biến môi trường. File `appsettings.Development.json` đã nằm trong `.gitignore`.
+
+## Ảnh tải lên
+
+Ảnh dịch vụ do Admin tải lên được lưu ở `backend/HomeCleaning.Api/wwwroot/uploads/` (tự tạo khi chạy, **không commit**) và mở qua đường dẫn `/uploads/...`. Đổi thư mục bằng cấu hình `Uploads:RootPath`. Chỉ nhận JPG/PNG/WEBP, tối đa 2 MB.

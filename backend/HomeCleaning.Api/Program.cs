@@ -1,7 +1,10 @@
 using System.Threading.RateLimiting;
 using HomeCleaning.Api.Auth;
 using HomeCleaning.Api.Errors;
+using HomeCleaning.Api.Files;
+using Microsoft.Extensions.FileProviders;
 using HomeCleaning.Application;
+using HomeCleaning.Application.Bookings;
 using HomeCleaning.Application.Interfaces;
 using HomeCleaning.Infrastructure;
 using HomeCleaning.Infrastructure.Data;
@@ -55,6 +58,15 @@ var jwt = AuthSetup.ReadJwtOptions(builder.Configuration);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString, jwt);
+
+// Anh tai len (D39): luu o dia, duong dan tuong doi tinh tu thu muc project Api
+var uploadsSetting = builder.Configuration["Uploads:RootPath"];
+var fileStorage = new LocalFileStorage(Path.Combine(builder.Environment.ContentRootPath,
+    string.IsNullOrWhiteSpace(uploadsSetting) ? "wwwroot/uploads" : uploadsSetting));
+builder.Services.AddSingleton<IFileStorage>(fileStorage);
+
+// Quy tac dat lich (D40-D42) doc tu muc "Booking"; thieu muc nao thi dung gia tri mac dinh trong BookingOptions
+builder.Services.AddSingleton(builder.Configuration.GetSection("Booking").Get<BookingOptions>() ?? new BookingOptions());
 builder.Services.AddJwtAuthentication(jwt);
 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
@@ -115,6 +127,14 @@ else if (!app.Environment.IsEnvironment("Testing"))
 {
     app.UseHttpsRedirection();
 }
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(fileStorage.RootPath),
+    RequestPath = LocalFileStorage.RequestPath,
+    // Trinh duyet khong duoc tu doan kieu file khac voi Content-Type
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff"
+});
 
 app.UseCors("Frontend");
 app.UseRateLimiter();

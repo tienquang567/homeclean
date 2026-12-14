@@ -9,7 +9,7 @@ const STATUS_INFO = {
   Pending: {
     type: 'info',
     title: 'Hồ sơ đang chờ duyệt',
-    text: 'Quản trị viên sẽ xem xét hồ sơ của bạn. Trong lúc chờ, bạn chưa thể nhận việc. Phần hoàn thiện hồ sơ và chọn khu vực làm việc sẽ có ở bước tiếp theo.',
+    text: 'Hãy hoàn thiện hồ sơ (giới thiệu + khu vực làm việc) để quản trị viên duyệt. Trong lúc chờ, bạn chưa thể nhận việc.',
   },
   Approved: {
     type: 'success',
@@ -38,5 +38,8 @@ onMounted(() => auth.refreshMe().catch(() => {}))
   <h1 class="text-h5 mb-4">Xin chào, {{ auth.user?.fullName }}</h1>
   <v-alert v-if="info" :type="info.type" variant="tonal" :title="info.title" class="mb-4">
     {{ info.text }}
+    <div class="mt-3">
+      <v-btn :to="{ name: 'worker-work-profile' }" color="primary" variant="flat" size="small">Xem hồ sơ nhân viên</v-btn>
+    </div>
   </v-alert>
 </template>

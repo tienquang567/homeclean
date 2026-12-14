@@ -13,6 +13,7 @@ const auth = useAuthStore()
         <v-icon icon="mdi-broom" class="mr-1" />Dọn dẹp tại nhà
       </router-link>
     </v-app-bar-title>
+    <v-btn variant="text" :to="{ name: 'services' }" class="mr-1">Dịch vụ</v-btn>
     <UserMenu v-if="auth.isAuthenticated" />
     <template v-else>
       <v-btn variant="text" :to="{ name: 'login' }">Đăng nhập</v-btn>

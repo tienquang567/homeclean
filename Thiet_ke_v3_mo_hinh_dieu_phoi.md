@@ -134,7 +134,7 @@ Mọi chuyển trạng thái: đi qua **một** service duy nhất, ghi `Booking
 | Đơn của khách | `POST /bookings/quote`, `POST /bookings`, `GET /bookings`, `GET /bookings/{id}`, `GET /bookings/{id}/history`, `PATCH /bookings/{id}/cancel`, `POST /bookings/{id}/review` | Khách |
 | Admin | `GET/POST/PUT /admin/categories`, `GET/POST/PUT /admin/services`, `POST /admin/services/{id}/image`, `GET /admin/workers?status=`, `PATCH /admin/workers/{id}/approve \| reject \| suspend \| reactivate`, `GET /admin/users`, `PATCH /admin/users/{id}/lock \| unlock`, `GET /admin/bookings`, `PATCH /admin/bookings/{id}/cancel`, `PATCH /admin/reviews/{id}/visibility` | Admin |
 
-**Mã lỗi mới:** `WORKER_NOT_APPROVED` (403, thay `PROVIDER_NOT_APPROVED`), `BOOKING_ALREADY_TAKEN` (409), `BOOKING_LIMIT_REACHED` (409, khách đã có 5 đơn `Pending`). **Bỏ:** `BOOKING_OUTSIDE_AREA` (khu vực không hợp lệ → 400 `VALIDATION_FAILED`). Đơn ngoài khu vực nhân viên hoặc của người khác → **404** (không tiết lộ).
+**Mã lỗi mới:** `WORKER_NOT_APPROVED` (403, thay `PROVIDER_NOT_APPROVED`), `BOOKING_ALREADY_TAKEN` (409), `BOOKING_LIMIT_REACHED` (409, khách đã có 5 đơn `Pending`), `WORKER_PROFILE_INCOMPLETE` (409, duyệt hồ sơ chưa đủ), `WORKER_INVALID_TRANSITION` (409, chuyển trạng thái duyệt sai), `CATEGORY_NAME_EXISTS` (409, trùng tên danh mục). **Bỏ:** `BOOKING_OUTSIDE_AREA` (khu vực không hợp lệ → 400 `VALIDATION_FAILED`). Đơn ngoài khu vực nhân viên hoặc của người khác → **404** (không tiết lộ).
 
 **Bảo vệ thông tin (thay D14):** danh sách việc mới chỉ trả: mã đơn, dịch vụ, khu vực, giờ, số lượng, tổng tiền, ghi chú. **Không** trả `AddressDetail`, `ContactName`, `ContactPhone` cho đến khi chính nhân viên đó đã nhận.
 
@@ -162,6 +162,31 @@ Mọi chuyển trạng thái: đi qua **một** service duy nhất, ghi `Booking
 | AU-3 | `accountType` = `Admin`/`Provider`/số/rỗng, hoặc thêm `role` | 400 hoặc bị bỏ qua; không tạo được Admin |
 | AU-4 | Đăng ký Nhân viên | Có `User(Worker)` + `WorkerProfile(Pending)`, cả hai hoặc không có gì |
 
+**Hồ sơ và duyệt nhân viên (S2, D35):**
+
+| ID | Kịch bản | Kết quả mong đợi |
+|---|---|---|
+| WP-1 | Nhân viên lưu hồ sơ thiếu khu vực / khu vực không tồn tại / giới thiệu < 20 ký tự | 400 `VALIDATION_FAILED` |
+| WP-2 | Admin từ chối hoặc tạm ngưng không có lý do | 400 `VALIDATION_FAILED` |
+| WP-3 | Admin duyệt hồ sơ chưa hoàn thiện | 409 `WORKER_PROFILE_INCOMPLETE`; hồ sơ đủ → `Approved` + `ApprovedAt` |
+| WP-4 | Nhân viên `Rejected` sửa hồ sơ | Trạng thái → `Pending`, lý do cũ vẫn xem được tới khi Admin xử lý lại |
+| WP-5 | Khách hoặc nhân viên gọi `/admin/workers` | 403 |
+| WP-6 | Chuyển trạng thái sai (tạm ngưng hồ sơ `Pending`, duyệt hồ sơ đã `Approved`…) | 409 `WORKER_INVALID_TRANSITION` |
+| WP-7 | Khách gọi `/workers/me/profile`; Admin thao tác trên id không phải nhân viên | 403; 404 |
+
+**Danh mục + dịch vụ (S3, D37–D39):**
+
+| ID | Kịch bản | Kết quả mong đợi |
+|---|---|---|
+| SV-1 | Admin tạo dịch vụ hợp lệ trong danh mục đang bật | 201; xuất hiện trong `GET /services` và `GET /services/{id}` |
+| SV-2 | Giá ≤ 0 / lẻ thập phân; `Fixed` có Min/Max; `PerHour` thiếu Min/Max; Max < Min; danh mục không tồn tại | 400 `VALIDATION_FAILED` |
+| SV-3 | Tải file không phải ảnh nhưng đổi đuôi `.jpg` | 400 `FILE_INVALID` |
+| SV-4 | Ảnh > 2 MB hoặc không gửi file | 400 `FILE_INVALID`; ảnh png hợp lệ → `imageUrl` `/uploads/services/<guid>.png` mở được; tải ảnh khác → file cũ bị xoá |
+| SV-5 | Dịch vụ tắt, hoặc danh mục của nó tắt | Không có trong `GET /services`; `GET /services/{id}` → 404; Admin vẫn thấy ở `/admin/services` |
+| SV-6 | Lọc `q`, `categoryId`; `pageSize` = 51 | Chỉ ra dịch vụ khớp; 400 với pageSize sai |
+| SV-7 | Khách/nhân viên gọi `/admin/services`, `/admin/categories`; chưa đăng nhập | 403; 401 |
+| SV-8 | Tạo/sửa danh mục trùng tên | 409 `CATEGORY_NAME_EXISTS` |
+
 **Nhân viên:**
 
 | ID | Kịch bản | Kết quả mong đợi |
@@ -187,6 +212,10 @@ Mọi chuyển trạng thái: đi qua **một** service duy nhất, ghi `Booking
 | BK-6 | Khách xem đơn của người khác | 404 |
 | BK-7 | Huỷ `Confirmed` khi còn < 4h | 409 `BOOKING_CANCEL_TOO_LATE` |
 | BK-8 | Job nền | `Pending` quá `ExpiresAt` → `Expired` + ghi history (người đổi = null) |
+| BK-9 | `quote` với dữ liệu hợp lệ / sai giờ | 200 + tổng tiền, giờ kết thúc, hạn chờ nhận; **không** tạo đơn. Sai → cùng mã lỗi như tạo đơn (D40) |
+| BK-10 | Gửi kèm `workerId`, `totalPrice`, `customerId` khi tạo đơn | Bị bỏ qua: `WorkerId = null`, giá do server tính, `CustomerId` lấy từ token |
+| BK-11 | Đơn `Pending` (chưa ai nhận) | Khách **không** thấy thông tin nhân viên; khi đã có người nhận → thấy tên + SĐT (+ `BankInfo` nếu chọn chuyển khoản) |
+| BK-12 | Giờ không rơi vào mốc 30 phút (vd 08:10) | 400 `BOOKING_TIME_INVALID` |
 
 **Đánh giá:** RV-1…RV-7 như v2, nhưng điểm trung bình cập nhật trên **nhân viên**.
 
