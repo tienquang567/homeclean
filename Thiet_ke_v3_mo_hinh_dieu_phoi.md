@@ -1,0 +1,223 @@
+# THIẾT KẾ v3 — MÔ HÌNH ĐIỀU PHỐI KIỂU GRAB (Khách hàng · Nhân viên · Admin)
+
+> **Trạng thái:** đã chốt ngày 2026-12-13 (người dùng chọn "theo kiểu Grab").
+> **Quan hệ với v2:** file này **ghi đè** các mục 1, 3, 4, 5, 6, phần endpoint của 7, 8, 9.1 (AC liên quan Provider/dịch vụ/đơn), 10, 12 của `Thiet_ke_chuc_nang_luong_tieu_chi_v2.md`.
+> Các phần **giữ nguyên từ v2**: quy ước API (tiền tố, phân trang, ProblemDetails + `code`, rate limit), yêu cầu phi chức năng, ma trận IDOR (đổi Provider → Nhân viên), thang điểm 9.4, Definition of Done, nhóm AC AU-*.
+> **Rủi ro cần người dùng tự xác nhận:** tài liệu định hướng v1 từng **cấm** vai trò Employee. Nếu tài liệu đó do giáo viên hướng dẫn đưa ra, cần xin ý kiến và có thể phải đổi tên đề tài (bỏ chữ "Marketplace").
+
+---
+
+## 1. Ý tưởng
+
+**Vấn đề:** Khách cần người dọn nhà nhanh, giá rõ ràng, không phải tự đi tìm và so sánh từng người. Người lao động tự do cần nguồn việc ổn định gần nơi mình ở.
+
+**Giải pháp (giống Grab / bTaskee):**
+- **Nền tảng (Admin)** định nghĩa dịch vụ và **đơn giá thống nhất**.
+- **Khách** chỉ chọn dịch vụ, khu vực, giờ, số lượng → hệ thống tính tiền → đơn vào hàng chờ.
+- **Nhân viên** (người làm tự do đã được duyệt) xem **danh sách việc mới** trong khu vực mình đăng ký và **bấm Nhận**; ai nhận trước được trước.
+- Không ai nhận trước hạn → đơn **hết hạn** tự động.
+
+**Điểm nhấn khi demo / bảo vệ:**
+1. **Nhận việc đồng thời an toàn**: 2 nhân viên bấm "Nhận" cùng lúc → đúng 1 người thắng (kiểm soát đồng thời bằng câu lệnh UPDATE có điều kiện + test tự động).
+2. **Lọc việc thông minh**: chỉ hiện việc đúng khu vực, không trùng lịch với việc đã nhận (đệm 30 phút).
+3. **Máy trạng thái chặt** + job nền tự hết hạn đơn + bỏ nhận trả việc về hàng chờ.
+4. **Bảo vệ thông tin khách**: chưa nhận việc thì nhân viên không thấy địa chỉ chi tiết và SĐT.
+
+**Không làm (nói rõ trong báo cáo):** bản đồ, định vị, tự động chọn người gần nhất, giá theo giờ cao điểm, thông báo realtime (thay bằng trang tự làm mới 20 giây), thanh toán online.
+
+---
+
+## 2. Vai trò và ma trận quyền (vẫn đúng 3 vai trò)
+
+| Chức năng | Khách (`Customer`) | Nhân viên (`Worker`) | Admin |
+|---|:--:|:--:|:--:|
+| Xem danh mục, dịch vụ, giá (công khai) | ✅ | ✅ | ✅ |
+| Đặt đơn, xem/huỷ đơn của mình, đánh giá | ✅ | – | – |
+| Hồ sơ nhân viên + khu vực làm việc | – | ✅ (của mình) | xem |
+| Danh sách việc mới, nhận việc | – | ✅ (khi `Approved`) | – |
+| Bắt đầu / hoàn thành / đánh dấu đã thu tiền / bỏ nhận | – | ✅ (việc của mình) | – |
+| Quản lý danh mục, dịch vụ, đơn giá | – | – | ✅ |
+| Duyệt / từ chối / tạm ngưng nhân viên | – | – | ✅ |
+| Quản lý người dùng, xem/huỷ mọi đơn, ẩn đánh giá | – | – | ✅ |
+
+Tên hiển thị: **"Nhân viên"**. Tên trong code/DB: `Worker` (`UserRole.Worker`, bảng `WorkerProfiles`).
+
+---
+
+## 3. Danh mục chức năng (MoSCoW)
+
+| ID | Chức năng | Vai trò | Ưu tiên |
+|---|---|---|---|
+| AU-01…05 | Đăng ký (Khách / Nhân viên), đăng nhập JWT, hồ sơ cá nhân, đổi mật khẩu | Tất cả | Must (✅ đã làm) |
+| **WK-01** | Hồ sơ nhân viên: giới thiệu, kinh nghiệm, thông tin nhận tiền; **chọn khu vực làm việc** (≥ 1) | Nhân viên | Must |
+| **WK-02** | Admin duyệt / từ chối (kèm lý do) / tạm ngưng / mở lại nhân viên | Admin | Must |
+| **WK-03** | **Danh sách việc mới**: đơn `Pending` chưa hết hạn, trong khu vực của mình, không trùng lịch; tự làm mới 20 giây | Nhân viên | Must |
+| **WK-04** | **Nhận việc** (ai trước được trước) | Nhân viên | Must |
+| **WK-05** | **Việc của tôi**: lịch đã nhận; Bắt đầu → Hoàn thành → Đã thu tiền | Nhân viên | Must |
+| **WK-06** | **Bỏ nhận** (trả việc về hàng chờ, chỉ khi còn ≥ 4 giờ) | Nhân viên | Should |
+| CT-01 | Admin quản lý danh mục | Admin | Must |
+| **SV-01** | Admin quản lý dịch vụ: tên, mô tả, danh mục, kiểu giá, đơn giá, thời lượng, min/max số lượng, 1 ảnh, bật/tắt | Admin | Must |
+| SV-05 | Danh sách dịch vụ công khai + lọc theo danh mục, từ khoá | Tất cả | Must |
+| SV-06 | Chi tiết dịch vụ (giá, cách tính, thời lượng) | Tất cả | Must |
+| BK-01 | Đặt đơn: `POST /bookings/quote` (tính thử) + `POST /bookings` | Khách | Must |
+| BK-02 | Khách xem danh sách / chi tiết / lịch sử trạng thái đơn; thấy tên + SĐT nhân viên khi đã có người nhận | Khách | Must |
+| BK-03 | Khách huỷ đơn (Pending: bất kỳ lúc nào; Confirmed: trước giờ bắt đầu ≥ 4 giờ) | Khách | Must |
+| BK-07 | Job nền: `Pending` quá `ExpiresAt` → `Expired` | Hệ thống | Must |
+| BK-09 | Admin xem mọi đơn; huỷ cưỡng chế (kèm lý do) | Admin | Must (xem) / Should (huỷ) |
+| RV-01…03 | Khách đánh giá **nhân viên** sau khi hoàn thành (≤ 14 ngày); Admin ẩn/hiện đánh giá | Khách / Admin | Must |
+| AD-01 | Admin quản lý người dùng (xem, khoá/mở) | Admin | Must |
+| AD-02 | Thống kê tổng quan | Admin | Could |
+| AU-04 | Khoá tài khoản sau 5 lần sai | Tất cả | Should (đang dùng rate limit) |
+
+**Bỏ so với v2:** Provider tự tạo/sửa dịch vụ (SV-01 cũ), ảnh nhiều tấm (SV-02), Provider ẩn/hiện dịch vụ (SV-03), Admin duyệt dịch vụ (SV-04), trang công khai của Provider (PR-03), Provider xác nhận/từ chối đơn (BK-04/05), trạng thái `Rejected` của đơn, khu vực phục vụ theo dịch vụ (`ServiceAreas`).
+
+---
+
+## 4. Máy trạng thái đơn (nguồn sự thật — code và test phải khớp)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: Khách tạo đơn
+    Pending --> Confirmed: Nhân viên nhận (ai trước được trước)
+    Pending --> Cancelled: Khách huỷ / Admin huỷ
+    Pending --> Expired: Hết hạn (job nền)
+    Confirmed --> Pending: Nhân viên bỏ nhận (≥ 4h trước giờ hẹn)
+    Confirmed --> Cancelled: Khách huỷ (≥ 4h) / Admin huỷ
+    Confirmed --> InProgress: Nhân viên bắt đầu
+    InProgress --> Completed: Nhân viên hoàn thành
+    Completed --> [*]
+    Cancelled --> [*]
+    Expired --> [*]
+```
+
+| Từ | Hành động | Ai | Đến | Điều kiện / tác động |
+|---|---|---|---|---|
+| (mới) | Tạo | Khách | `Pending` | Dịch vụ `IsActive`; khu vực hợp lệ; số lượng trong [Min, Max]; giờ bắt đầu ≥ hiện tại + 3h, ≤ 30 ngày, trong 06:00–21:00 và kết thúc ≤ 21:00 (giờ VN); khách có < 5 đơn `Pending`. Server tính giá; `ExpiresAt = min(CreatedAt + 24h, ScheduledStart − 1h)` |
+| `Pending` | **Nhận** | Nhân viên | `Confirmed` | Nhân viên `Approved` + tài khoản `IsActive`; đơn thuộc khu vực của nhân viên; chưa hết hạn; **không trùng lịch** với đơn `Confirmed`/`InProgress` của chính nhân viên (đệm 30 phút). Ghi `WorkerId`, `AcceptedAt`. **Chỉ 1 người thắng**: `UPDATE … WHERE Status='Pending' AND WorkerId IS NULL` (hoặc RowVersion), người thua → 409 `BOOKING_ALREADY_TAKEN` |
+| `Pending` | Huỷ | Khách | `Cancelled` | Bất kỳ lúc nào trước giờ hẹn. `CancelledBy=Customer` |
+| `Pending` | Hết hạn | Hệ thống | `Expired` | `now ≥ ExpiresAt` (job 5 phút/lần). `CancelledBy=System` không đặt (Expired là trạng thái riêng) |
+| `Confirmed` | **Bỏ nhận** | Nhân viên (người đã nhận) | `Pending` | Còn ≥ `CancelCutoffHours` (4h) trước giờ hẹn. `WorkerId = null`, `AcceptedAt = null`, `ExpiresAt = min(now + 24h, ScheduledStart − 1h)`, `CancelledByWorkerCount + 1`. Dưới 4h → 409 `BOOKING_CANCEL_TOO_LATE` (liên hệ Admin) |
+| `Confirmed` | Huỷ | Khách | `Cancelled` | Còn ≥ 4h trước giờ hẹn, nếu không → 409 `BOOKING_CANCEL_TOO_LATE` |
+| `Confirmed` | Bắt đầu | Nhân viên (người đã nhận) | `InProgress` | `now ≥ ScheduledStart − 30 phút` |
+| `InProgress` | Hoàn thành | Nhân viên (người đã nhận) | `Completed` | Ghi `CompletedAt`; `CompletedCount + 1` |
+| `Pending`/`Confirmed` | Huỷ cưỡng chế | Admin | `Cancelled` | Bắt buộc lý do. `CancelledBy=Admin` |
+| `Completed` | Đã thu tiền | Nhân viên | (giữ `Completed`) | `PaymentStatus = Paid`, `PaidAt` |
+
+Mọi chuyển trạng thái: đi qua **một** service duy nhất, ghi `BookingStatusHistories`, trong **một** transaction. Chuyển không hợp lệ → 409 `BOOKING_INVALID_TRANSITION`.
+
+---
+
+## 5. Mô hình dữ liệu v3
+
+| Bảng | Thay đổi so với v2 |
+|---|---|
+| `Users` | `Role` ∈ {`Customer`, `Worker`, `Admin`} |
+| `WorkerProfiles` (thay `ProviderProfiles`) | PK = `UserId`. `Introduction`, `ExperienceYears`, `BankInfo`, `ApprovalStatus` (Pending/Approved/Rejected/Suspended), `AdminNote`, `ApprovedAt`, `CompletedCount`, `CancelledByWorkerCount`, **`AvgRating`, `ReviewCount`** (chuyển từ Service sang) |
+| **`WorkerAreas`** (mới, thay `ServiceAreas`) | PK (`WorkerId`, `DistrictId`). Khu vực nhân viên nhận việc |
+| `Services` | **Bỏ** `ProviderId`, `ApprovalStatus`, `AdminNote`, `ApprovedAt`, `AvgRating`, `ReviewCount`. `IsVisible` → `IsActive`. Thêm `ImageUrl` (1 ảnh do Admin tải lên). Dịch vụ áp dụng cho mọi khu vực trong bảng `Districts` |
+| `ServiceImages`, `ServiceAreas` | **Xoá** |
+| `Bookings` | `ProviderId` → **`WorkerId` (nullable**, null khi chưa có người nhận). Thêm `AcceptedAt`. Bỏ `RejectReason`. Index cho danh sách việc: (`Status`, `DistrictId`, `ScheduledStart`); lịch nhân viên: (`WorkerId`, `ScheduledStart`, `Status`) |
+| `BookingStatus` | `Pending, Confirmed, InProgress, Completed, Cancelled, Expired` (bỏ `Rejected`) |
+| `CancelledBy` | `Customer, Worker, Admin, System` |
+| `Reviews`, `BookingStatusHistories`, `Districts`, `Categories` | Giữ nguyên. Đánh giá cập nhật `WorkerProfiles.AvgRating/ReviewCount` trong cùng transaction |
+
+---
+
+## 6. API v3 (tiền tố `/api/v1`)
+
+| Nhóm | Endpoint | Ai |
+|---|---|---|
+| Auth | `POST /auth/register` (`accountType`: `Customer` \| `Worker`), `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password`, `PUT /users/me` | ✅ đã có |
+| Công khai | `GET /categories`, `GET /districts`, `GET /services?q=&categoryId=&page=&pageSize=`, `GET /services/{id}` | Tất cả |
+| Hồ sơ nhân viên | `GET /workers/me/profile`, `PUT /workers/me/profile` (kèm `districtIds`) | Nhân viên |
+| Việc | `GET /workers/me/jobs/available` (danh sách việc mới), `POST /workers/me/jobs/{bookingId}/accept`, `GET /workers/me/jobs?status=`, `GET /workers/me/jobs/{id}`, `PATCH /workers/me/jobs/{id}/release`, `…/start`, `…/complete`, `…/paid` | Nhân viên |
+| Đơn của khách | `POST /bookings/quote`, `POST /bookings`, `GET /bookings`, `GET /bookings/{id}`, `GET /bookings/{id}/history`, `PATCH /bookings/{id}/cancel`, `POST /bookings/{id}/review` | Khách |
+| Admin | `GET/POST/PUT /admin/categories`, `GET/POST/PUT /admin/services`, `POST /admin/services/{id}/image`, `GET /admin/workers?status=`, `PATCH /admin/workers/{id}/approve \| reject \| suspend \| reactivate`, `GET /admin/users`, `PATCH /admin/users/{id}/lock \| unlock`, `GET /admin/bookings`, `PATCH /admin/bookings/{id}/cancel`, `PATCH /admin/reviews/{id}/visibility` | Admin |
+
+**Mã lỗi mới:** `WORKER_NOT_APPROVED` (403, thay `PROVIDER_NOT_APPROVED`), `BOOKING_ALREADY_TAKEN` (409), `BOOKING_LIMIT_REACHED` (409, khách đã có 5 đơn `Pending`). **Bỏ:** `BOOKING_OUTSIDE_AREA` (khu vực không hợp lệ → 400 `VALIDATION_FAILED`). Đơn ngoài khu vực nhân viên hoặc của người khác → **404** (không tiết lộ).
+
+**Bảo vệ thông tin (thay D14):** danh sách việc mới chỉ trả: mã đơn, dịch vụ, khu vực, giờ, số lượng, tổng tiền, ghi chú. **Không** trả `AddressDetail`, `ContactName`, `ContactPhone` cho đến khi chính nhân viên đó đã nhận.
+
+---
+
+## 7. Luồng nghiệp vụ chính
+
+- **F1 Đăng ký:** như v2, nhưng loại tài khoản là Khách hoặc Nhân viên. Nhân viên mới → `WorkerProfile(Pending)`, đăng nhập được nhưng chỉ thấy trang "Hồ sơ đang chờ duyệt" + form hoàn thiện hồ sơ.
+- **F2 Duyệt nhân viên:** nhân viên điền hồ sơ + chọn khu vực → Admin xem danh sách `Pending` → Duyệt (`Approved`, `ApprovedAt`) hoặc Từ chối (bắt buộc lý do; nhân viên sửa hồ sơ → tự về `Pending`).
+- **F3 Admin dựng danh mục:** tạo danh mục → tạo dịch vụ (kiểu giá, đơn giá, thời lượng, min/max, ảnh) → bật `IsActive`.
+- **F4 Đặt đơn:** khách xem dịch vụ → chọn khu vực, địa chỉ, ngày giờ, số lượng → `quote` hiện tổng tiền + giờ kết thúc → xác nhận → `Pending`.
+- **F5 Nhận việc:** nhân viên mở "Việc mới" (tự làm mới 20 giây) → xem việc phù hợp → bấm Nhận → thắng: chuyển sang "Việc của tôi", thấy địa chỉ + SĐT; thua: thông báo "Đơn đã có người nhận" và danh sách tự làm mới.
+- **F6 Thực hiện:** đến giờ → Bắt đầu → Hoàn thành → Đã thu tiền.
+- **F7 Bỏ nhận / huỷ / hết hạn:** theo bảng mục 4.
+- **F8 Đánh giá:** khách đánh giá 1–5 sao + nhận xét cho đơn `Completed` trong 14 ngày → điểm trung bình của nhân viên cập nhật.
+
+---
+
+## 8. Tiêu chí nghiệm thu mới / thay đổi
+
+**Đăng ký (sửa từ v2):**
+
+| ID | Kịch bản | Kết quả mong đợi |
+|---|---|---|
+| AU-3 | `accountType` = `Admin`/`Provider`/số/rỗng, hoặc thêm `role` | 400 hoặc bị bỏ qua; không tạo được Admin |
+| AU-4 | Đăng ký Nhân viên | Có `User(Worker)` + `WorkerProfile(Pending)`, cả hai hoặc không có gì |
+
+**Nhân viên:**
+
+| ID | Kịch bản | Kết quả mong đợi |
+|---|---|---|
+| WK-1 | Nhân viên `Pending`/`Rejected`/`Suspended` gọi danh sách việc hoặc nhận việc | 403 `WORKER_NOT_APPROVED` |
+| WK-2 | Danh sách việc mới | Chỉ đơn `Pending`, `ExpiresAt > now`, `DistrictId` ∈ khu vực của nhân viên, không trùng lịch (đệm 30') với việc đã nhận; **không** có địa chỉ chi tiết/SĐT |
+| WK-3 | 2 nhân viên nhận cùng một đơn đồng thời | Đúng 1 người 200, người còn lại 409 `BOOKING_ALREADY_TAKEN`; DB `WorkerId` = người thắng; history có đúng 1 dòng `Pending → Confirmed` |
+| WK-4 | Nhận đơn ngoài khu vực / đơn không tồn tại | 404. Nhận đơn trùng lịch với việc đã nhận → 409 `BOOKING_SLOT_CONFLICT` |
+| WK-5 | Sau khi nhận | Nhân viên thấy địa chỉ + SĐT khách; khách thấy tên + SĐT nhân viên |
+| WK-6 | Bỏ nhận khi còn ≥ 4h | Đơn về `Pending`, `WorkerId = null`, `ExpiresAt` tính lại, `CancelledByWorkerCount + 1`; < 4h → 409 `BOOKING_CANCEL_TOO_LATE` |
+| WK-7 | Nhân viên gọi start/complete/paid/release trên việc của người khác | 404 |
+| WK-8 | Bắt đầu sớm hơn `ScheduledStart − 30'`; hoàn thành khi chưa bắt đầu | 409 `BOOKING_INVALID_TRANSITION` |
+
+**Đơn của khách:**
+
+| ID | Kịch bản | Kết quả mong đợi |
+|---|---|---|
+| BK-1 | Tạo đơn hợp lệ | 201, `Pending`, `WorkerId = null`, `TotalPrice = Price × Quantity` do server tính (bỏ qua giá client gửi lên) |
+| BK-2 | Giờ < now + 3h, > 30 ngày, ngoài 06:00–21:00, kết thúc sau 21:00 | 400 `BOOKING_TIME_INVALID` |
+| BK-3 | Số lượng ngoài [Min, Max]; Fixed mà Quantity ≠ 1 | 400 `BOOKING_QUANTITY_INVALID` |
+| BK-4 | Dịch vụ `IsActive = false` | 409 `SERVICE_NOT_AVAILABLE` |
+| BK-5 | Khách đã có 5 đơn `Pending` | 409 `BOOKING_LIMIT_REACHED` |
+| BK-6 | Khách xem đơn của người khác | 404 |
+| BK-7 | Huỷ `Confirmed` khi còn < 4h | 409 `BOOKING_CANCEL_TOO_LATE` |
+| BK-8 | Job nền | `Pending` quá `ExpiresAt` → `Expired` + ghi history (người đổi = null) |
+
+**Đánh giá:** RV-1…RV-7 như v2, nhưng điểm trung bình cập nhật trên **nhân viên**.
+
+---
+
+## 9. Kế hoạch 8 tuần (thay mục 12.3 của v2)
+
+| Tuần | Lát | Nội dung | Kết quả kiểm tra |
+|---|---|---|---|
+| 1 | S0 + S1 | Nền tảng + đăng nhập ✅; **chuyển sang mô hình v3** | AU-1…AU-6 qua (với `Worker`) |
+| 2 | S2 | WK-01 hồ sơ + khu vực · WK-02 Admin duyệt · `GET /categories`, `/districts` · component bảng + dialog dùng chung | WK-1; demo bước 1–3 |
+| 3 | S3 | CT-01, SV-01 Admin quản lý danh mục/dịch vụ (1 ảnh) · SV-05, SV-06 trang dịch vụ công khai | Khách xem được dịch vụ + giá |
+| 4 | S4 | BK-01 quote + tạo đơn · BK-02 khách xem đơn · BK-03 huỷ — **Checkpoint 1** | BK-1…BK-7 |
+| 5 | S5 | WK-03 việc mới · WK-04 nhận việc (test đồng thời) · WK-05 việc của tôi + start/complete/paid · unit test máy trạng thái | WK-2…WK-5, WK-7, WK-8 |
+| 6 | S6 | WK-06 bỏ nhận · BK-07 job hết hạn · RV-01…03 đánh giá — **Checkpoint 2: trọn luồng** | WK-6, BK-8, RV-* |
+| 7 | S7 | AD-01 người dùng · BK-09 Admin xem/huỷ đơn · quét IDOR · **feature freeze** | Ma trận IDOR |
+| 8 | S8 | Hoàn thiện, responsive, dữ liệu demo (≥ 3 nhân viên, nhiều khu vực), báo cáo, tập demo | Kịch bản demo chạy 2 lần liền không lỗi |
+
+**Thứ tự cắt khi trễ:** AD-02 → BK-09 huỷ cưỡng chế → WK-06 bỏ nhận → ảnh dịch vụ → bộ lọc từ khoá. **Không bao giờ cắt:** đặt đơn, nhận việc chống trùng, máy trạng thái, phân quyền/IDOR, đánh giá.
+
+---
+
+## 10. Kịch bản demo (10 bước)
+
+1. Admin đăng nhập → tạo dịch vụ "Dọn nhà theo giờ – 80.000đ/giờ".
+2. Đăng ký nhân viên A (khu vực Cầu Giấy, Đống Đa) và B (Cầu Giấy) → thấy "Đang chờ duyệt".
+3. Admin duyệt A và B.
+4. Khách đăng ký → đặt 3 giờ dọn nhà ở Cầu Giấy → thấy tổng 240.000đ → đơn "Đang tìm nhân viên".
+5. A và B cùng mở "Việc mới" → cùng thấy đơn, **không** thấy địa chỉ/SĐT.
+6. A và B bấm Nhận gần như cùng lúc → A thành công, B nhận thông báo "Đơn đã có người nhận".
+7. Khách thấy đơn "Đã có nhân viên" + tên, SĐT của A.
+8. A bắt đầu → hoàn thành → đánh dấu đã thu tiền.
+9. Khách đánh giá 5 sao → điểm của A cập nhật.
+10. Một đơn khác không ai nhận → (chỉnh giờ / chạy job) → chuyển "Hết hạn".

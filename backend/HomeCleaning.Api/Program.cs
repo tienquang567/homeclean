@@ -1,0 +1,128 @@
+using System.Threading.RateLimiting;
+using HomeCleaning.Api.Auth;
+using HomeCleaning.Api.Errors;
+using HomeCleaning.Application;
+using HomeCleaning.Application.Interfaces;
+using HomeCleaning.Infrastructure;
+using HomeCleaning.Infrastructure.Data;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.OpenApi.Models;
+using System.Text.Json.Serialization;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(o =>
+        // Enum doc/ghi dang chuoi ("Customer"), khong nhan so (D24)
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)))
+    .ConfigureApiBehaviorOptions(o =>
+        // Loi validate -> ProblemDetails co "code" = VALIDATION_FAILED va danh sach loi theo truong (D23)
+        o.InvalidModelStateResponseFactory = context =>
+        {
+            var problem = new ValidationProblemDetails(context.ModelState)
+            {
+                Status = 400,
+                Title = "Dữ liệu không hợp lệ."
+            };
+            problem.Extensions["code"] = "VALIDATION_FAILED";
+            problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+            return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
+        });
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Dan token nhan duoc tu POST /api/v1/auth/login (khong can go chu 'Bearer')."
+    });
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } },
+            Array.Empty<string>()
+        }
+    });
+});
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Thieu ConnectionStrings:DefaultConnection trong cau hinh.");
+var jwt = AuthSetup.ReadJwtOptions(builder.Configuration);
+
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(connectionString, jwt);
+builder.Services.AddJwtAuthentication(jwt);
+
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
+// Gioi han toc do cho cac endpoint nhay cam cua auth (D25): mac dinh 10 request/phut/IP
+var authPerMinute = builder.Configuration.GetValue("RateLimit:AuthPerMinute", 10);
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = authPerMinute,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+    options.OnRejected = (context, _) => new ValueTask(ProblemResponses.WriteAsync(
+        context.HttpContext, 429, "RATE_LIMITED", "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút."));
+});
+
+// CORS: chi cho phep origin cua frontend (cau hinh trong appsettings: Cors:AllowedOrigins)
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+        policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod());
+});
+
+var app = builder.Build();
+
+app.UseExceptionHandler(_ => { }); // noi dung loi do ApiExceptionHandler ghi
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+
+    // Seed Admin (chi khi da cau hinh Seed:AdminEmail / Seed:AdminPassword bang user-secrets). Khong lam sap app neu DB chua san sang.
+    using var scope = app.Services.CreateScope();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var created = await DbSeeder.SeedAdminAsync(
+            db,
+            scope.ServiceProvider.GetRequiredService<IPasswordService>(),
+            app.Configuration["Seed:AdminEmail"],
+            app.Configuration["Seed:AdminPassword"],
+            app.Configuration["Seed:AdminFullName"]);
+        if (created) logger.LogInformation("Da tao tai khoan Admin tu cau hinh Seed.");
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Khong seed duoc Admin. Hay chay 'dotnet ef database update' truoc.");
+    }
+}
+else if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.UseHttpsRedirection();
+}
+
+app.UseCors("Frontend");
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+
+app.Run();
+
+// Cho phep project test dung WebApplicationFactory<Program>
+public partial class Program { }

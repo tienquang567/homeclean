@@ -1,6 +1,10 @@
 # THIẾT KẾ LẠI: CHỨC NĂNG, LUỒNG NGHIỆP VỤ VÀ TIÊU CHÍ ĐÁNH GIÁ
 
-## Website đặt dịch vụ dọn dẹp tại nhà (Marketplace) — Phiên bản 2.0
+## Website đặt dịch vụ dọn dẹp tại nhà (Marketplace) — Phiên bản 2.1
+
+> ⚠️ **Đã thay bằng v3 (2026-12-13):** chuyển sang mô hình điều phối kiểu Grab — Khách hàng / **Nhân viên** / Admin. Đọc `Thiet_ke_v3_mo_hinh_dieu_phoi.md` trước; file v3 ghi đè các mục 1, 3, 4, 5, 6, endpoint mục 7, 8, AC liên quan ở 9.1, 10, 12 của file này. Phần còn lại vẫn dùng.
+
+**Đã chốt (v2.1):** làm **1 người**, hạn **2 tháng (8 tuần)**, thành phố **Hà Nội**, bỏ bảng `Payments`. Phạm vi cuối cùng và kế hoạch tuần nằm ở **mục 12**; nếu mục 12 mâu thuẫn với mục 4 thì **mục 12 thắng**.
 
 **Mục đích:** Thay thế/bổ sung phần nghiệp vụ của tài liệu v1. Lấp các khoảng trống đã phát hiện (giá, trạng thái đơn, trùng lịch, bảo mật, upload, thanh toán…) và đưa ra **tiêu chí nghiệm thu đo được**.
 
@@ -89,7 +93,7 @@ Kích thước: S ≈ 0.5–1 ngày, M ≈ 2–3 ngày, L ≈ 4–5 ngày (ngư�
 | AU-01 | Đăng ký Customer | Khách | Must | M |
 | AU-02 | Đăng ký Provider (tạo luôn hồ sơ `Pending`) | Khách | Must | M |
 | AU-03 | Đăng nhập, cấp JWT | Tất cả | Must | M |
-| AU-04 | Khoá tạm sau 5 lần sai mật khẩu liên tiếp (15 phút) | Tất cả | Must | S |
+| AU-04 | Khoá tạm sau 5 lần sai mật khẩu liên tiếp (15 phút). *v2.1: chỉ dùng RateLimiter cho `auth/*`; khoá theo tài khoản làm sau nếu dư thời gian* | Tất cả | Should | S |
 | AU-05 | Xem/sửa hồ sơ cá nhân; đổi mật khẩu | Tất cả | Must | S |
 | AU-06 | Upload avatar | Tất cả | Could | S |
 | AU-07 | Quên mật khẩu qua email | Tất cả | Won't (v2) | – |
@@ -99,12 +103,12 @@ Kích thước: S ≈ 0.5–1 ngày, M ≈ 2–3 ngày, L ≈ 4–5 ngày (ngư�
 |----|-----------|---------|:--:|:--:|
 | PR-01 | Xem/sửa hồ sơ Provider, gửi lại khi bị từ chối (kèm thông tin nhận chuyển khoản `BankInfo`) | Provider | Must | S |
 | PR-02 | Admin xem/duyệt/từ chối/khoá Provider (có ghi chú) | Admin | Must | M |
-| PR-03 | Trang hồ sơ công khai Provider (giới thiệu, kinh nghiệm, điểm TB, số đơn hoàn thành, tỷ lệ hoàn thành, danh sách dịch vụ) | Tất cả | Must | M |
+| PR-03 | Hồ sơ công khai Provider. *v2.1 rút gọn:* thẻ Provider ngay trong trang chi tiết dịch vụ (tên, avatar, giới thiệu, kinh nghiệm, điểm TB, số đơn hoàn thành). Trang riêng + tỷ lệ hoàn thành để sau | Tất cả | Must | S |
 | SV-01 | CRUD dịch vụ (PricingType, giá, thời lượng, khu vực phục vụ) | Provider | Must | L |
 | SV-02 | Upload ảnh dịch vụ (đặt ảnh chính, xoá ảnh) | Provider | Must | M |
 | SV-03 | Ẩn/hiện dịch vụ | Provider | Must | S |
 | SV-04 | Admin duyệt/từ chối dịch vụ (có ghi chú) | Admin | Must | M |
-| SV-05 | Danh sách công khai: tìm theo từ khoá, lọc (danh mục, quận, khoảng giá, PricingType, điểm tối thiểu), sắp xếp, phân trang | Tất cả | Must | L |
+| SV-05 | Danh sách công khai. *v2.1 rút gọn:* từ khoá `q`, lọc `categoryId`, `districtId`, `minPrice`, `maxPrice`; sắp xếp `rating`/`price_asc`/`price_desc`/`newest`; phân trang. Bỏ lọc `pricingType`, `minRating` | Tất cả | Must | M |
 | SV-06 | Chi tiết dịch vụ + đánh giá + nút đặt lịch | Tất cả | Must | M |
 | CT-01 | Admin CRUD danh mục, bật/tắt | Admin | Must | S |
 
@@ -117,9 +121,9 @@ Kích thước: S ≈ 0.5–1 ngày, M ≈ 2–3 ngày, L ≈ 4–5 ngày (ngư�
 | BK-04 | Provider: danh sách đơn, chi tiết (thông tin che/hiện theo D14) | Provider | Must | M |
 | BK-05 | Provider xác nhận / từ chối (bắt buộc lý do) / bắt đầu / hoàn thành / huỷ đơn đã xác nhận (bắt buộc lý do) | Provider | Must | L |
 | BK-06 | Lưu lịch sử chuyển trạng thái | Hệ thống | Must | S |
-| BK-07 | Job nền: hết hạn đơn `Pending`; huỷ đơn `Confirmed` quá hạn bắt đầu 24h | Hệ thống | Must | M |
+| BK-07 | Job nền. *v2.1 rút gọn:* chỉ chuyển `Pending` quá hạn → `Expired`. Bỏ quy tắc huỷ `Confirmed` quá 24h | Hệ thống | Must | S |
 | BK-08 | Provider đánh dấu "đã thu tiền" | Provider | Must | S |
-| BK-09 | Admin xem mọi đơn (lọc), huỷ cưỡng chế có lý do | Admin | Must | M |
+| BK-09 | Admin xem mọi đơn (lọc theo trạng thái). *v2.1:* huỷ cưỡng chế có lý do chuyển sang **Could** | Admin | Must | S |
 
 ### 4.4 Đánh giá, thông báo, quản trị
 | ID | Chức năng | Vai trò | Ưu tiên | Cỡ |
@@ -128,9 +132,9 @@ Kích thước: S ≈ 0.5–1 ngày, M ≈ 2–3 ngày, L ≈ 4–5 ngày (ngư�
 | RV-02 | Xem đánh giá theo dịch vụ/Provider, điểm TB | Tất cả | Must | S |
 | RV-03 | Admin ẩn/hiện đánh giá | Admin | Must | S |
 | RV-04 | Provider phản hồi đánh giá | Provider | Could | S |
-| NT-01 | Thông báo trong ứng dụng (chuông, polling 60 giây): đơn mới, đơn đổi trạng thái, hồ sơ/dịch vụ được duyệt hoặc từ chối | Tất cả | Should | M |
+| NT-01 | Thông báo trong ứng dụng (chuông, polling 60 giây). **v2.1: Won't** — thay bằng việc hiển thị trạng thái rõ ràng trong các danh sách (đơn, hồ sơ, dịch vụ) | Tất cả | Won't | – |
 | AD-01 | Quản lý user: tìm, xem, khoá/mở | Admin | Must | M |
-| AD-02 | Thống kê (mục 8.9) | Admin | Should | M |
+| AD-02 | Thống kê (mục 8.9). *v2.1:* chỉ làm bản `overview` (4–6 con số + 1 biểu đồ cột đơn theo trạng thái), và chỉ khi còn thời gian | Admin | Could | S |
 | AD-03 | Nhật ký thao tác Admin (AuditLogs) | Admin | Could | S |
 | X-01 | Email thông báo, chat, bản đồ, cổng thanh toán, app mobile | – | Won't | – |
 
@@ -577,17 +581,89 @@ Mỗi lát gồm **backend + frontend + test**, kết thúc bằng sản phẩm 
 
 ---
 
-## 11. Rủi ro còn lại và điểm cần bạn xác nhận
+## 11. Các điểm đã chốt và rủi ro còn lại
 
-| # | Cần xác nhận | Gợi ý mặc định |
-|---|--------------|----------------|
-| 1 | Chốt thanh toán đơn giản (D10) thay cho bảng `Payments` | Đồng ý |
-| 2 | Thành phố seed cho `Districts` | Hà Nội (hoặc thành phố của bạn) |
-| 3 | Làm một người hay nhóm? Có hạn nộp (số tuần)? | Để chia lát và cắt phạm vi cho đúng |
-| 4 | Phiên bản công nghệ (chọn bản LTS mới còn hỗ trợ cho .NET và EF Core; ghi vào `DECISIONS.md`) | .NET LTS mới nhất, Vue 3, Vuetify 3 |
-| 5 | Có giữ bảng `Roles` như v1 không (D16)? | Dùng enum cho đơn giản |
-| 6 | Có làm Thông báo (NT-01) và Thống kê (AD-02)? | Làm nếu còn thời gian sau S4 |
+| # | Nội dung | Kết quả |
+|---|----------|---------|
+| 1 | Thanh toán | **Đã chốt:** bỏ bảng `Payments`, Provider đánh dấu đã thu tiền (D10) |
+| 2 | Thành phố | **Đã chốt:** Hà Nội. Seed 12 khu vực nội thành (xem `DECISIONS.md`) |
+| 3 | Nhân sự và hạn | **Đã chốt:** 1 người, 2 tháng → mục 12 |
+| 4 | Phiên bản công nghệ | **Còn mở:** chốt khi làm S0, ghi vào `DECISIONS.md` (chọn bản LTS còn hỗ trợ) |
+| 5 | Bảng `Roles` | **Đã chốt:** dùng enum (D16) |
+| 6 | Thông báo, thống kê | **Đã chốt:** NT-01 = Won't; AD-02 = Could |
 
 **Rủi ro vận hành chấp nhận trong phạm vi đồ án (ghi vào báo cáo, không giải quyết):** Provider giả mạo (chưa xác minh giấy tờ), đánh giá ảo, khách vắng mặt (no-show) chưa có chế tài, không có quên mật khẩu bằng email, Admin là nút thắt duyệt.
 
-**Duy trì tính nhất quán khi làm với AI:** tạo file `DECISIONS.md` ghi các quyết định ở mục 2 và mọi thay đổi sau này; đính kèm file này cùng bảng 5.1 ở đầu mỗi phiên làm việc mới.
+**Duy trì tính nhất quán khi làm với AI:** dùng file `DECISIONS.md` (đã tạo cùng thư mục) ghi các quyết định ở mục 2 và mọi thay đổi sau này; đính kèm file đó cùng bảng 5.1 ở đầu mỗi phiên làm việc mới.
+
+---
+
+## 12. Phạm vi cuối cùng và kế hoạch 8 tuần (1 người) — **ghi đè mục 4 và mục 10 khi mâu thuẫn**
+
+### 12.1 Đánh giá khả thi (nói thẳng)
+
+- Quỹ thời gian: 8 tuần × 5 ngày = **40 ngày**. Dành ~6 ngày cuối cho hoàn thiện, báo cáo, tập demo → còn **~34 ngày xây dựng**.
+- Tổng cỡ các chức năng đã rút gọn (cộng S ≈ 0,75; M ≈ 2,5; L ≈ 4,5 ngày, tính cho người mới tự làm đủ backend + frontend + test) ≈ **53 ngày**. Nếu dùng AI sinh phần lớn code và bạn tập trung tích hợp, đọc hiểu, kiểm thử thì thực tế khoảng 60–65% → **~33 ngày**, tức là **rất sát**.
+- Vì vậy kế hoạch có **2 điểm kiểm tra (checkpoint)** và một **danh sách cắt giảm có thứ tự (12.4)**. Bạn không cần phải đoán trước tốc độ; đo ngay ở tuần 1–2 rồi quyết định.
+
+### 12.2 Phạm vi chốt
+
+**Làm chắc chắn (lõi):** AU-01, 02, 03, 05 · PR-01, 02, 03 (rút gọn) · CT-01 · SV-01…06 · BK-01…06, 08 · BK-07 (rút gọn) · BK-09 (chỉ xem) · RV-01…03 · AD-01 (chỉ xem danh sách và khoá/mở).
+
+**Làm nếu còn thời gian (theo thứ tự):** AD-02 (overview) → AU-04 (khoá theo tài khoản) → BK-09 huỷ cưỡng chế → trang riêng Provider → bộ lọc `pricingType`, `minRating` → RV-04.
+
+**Không làm:** NT-01 (thông báo), AU-06 (avatar), AU-07, AD-03, mọi mục "Won't" ở mục 4.
+
+**Đơn giản hoá bổ sung so với mục 8:**
+- **D12 thu gọn:** khi Provider bị `Suspended`, chỉ cần ẩn dịch vụ và chặn tạo đơn mới. Đơn `Pending` đang có tự hết hạn hoặc Provider từ chối; đơn `Confirmed` giữ nguyên. Không có job huỷ hàng loạt.
+- **F9:** chỉ còn quy tắc `Pending → Expired`.
+- **F11 (thông báo):** bỏ. Trạng thái hiển thị trực tiếp trong danh sách; người dùng tải lại trang để thấy thay đổi.
+- Ảnh dịch vụ: giữ tối đa 5 ảnh nhưng bỏ chức năng sắp xếp lại; chỉ cần thêm, xoá, chọn ảnh chính.
+
+**Tiêu chí chấp nhận không áp dụng (đánh dấu N/A):** AU-5, JB-3, AD-5, AD-6 (nếu không làm thống kê), và phần thông báo trong PR-3. AD-3 sửa lại thành: sau khi Suspend, dịch vụ ẩn khỏi danh sách và đặt mới bị `SERVICE_NOT_AVAILABLE`; đơn `Pending` có sẵn không bị tự huỷ. Các AC còn lại giữ nguyên, và thang điểm 9.4 tính trên phạm vi này.
+
+**Tiết kiệm công sức frontend (quan trọng nhất cho 1 người):**
+- Dựng **một** component bảng dữ liệu (Vuetify `v-data-table-server`, phân trang, lọc theo trạng thái) và **một** dialog biểu mẫu dùng chung, rồi tái sử dụng cho mọi màn hình Provider/Admin.
+- Giao diện Admin/Provider ưu tiên bảng + dialog đơn giản, dành công sức làm đẹp cho phần Customer (trang chủ, danh sách, chi tiết, đặt lịch) vì đó là phần gây ấn tượng khi demo.
+- Một `ApiError` handler chung để hiện thông báo tiếng Việt theo `code` lỗi (mục 7), không viết xử lý lỗi riêng từng trang.
+
+### 12.3 Kế hoạch theo tuần
+
+| Tuần | Mục tiêu | Việc chính | Cổng chất lượng (cuối tuần) |
+|------|----------|------------|-----------------------------|
+| **1** | Nền tảng + đăng nhập | S0 (cài đặt, DB, migration, seed Admin/danh mục/khu vực, README) · AU-01/02/03 backend · trang đăng nhập/đăng ký | Swagger chạy; đăng ký/đăng nhập 3 vai trò; AU-1…AU-4, AU-6 qua; commit sạch; chốt phiên bản công nghệ vào `DECISIONS.md` |
+| **2** | Hồ sơ Provider + layout | AU-05 · PR-01 · PR-02 · CT-01 · 4 layout theo vai trò, router guard, component bảng/dialog dùng chung | PR-1…PR-5 qua; demo bước 1–3 |
+| **3** | Dịch vụ (phía Provider/Admin) | SV-01 · SV-02 · SV-03 · SV-04 (gồm `ServiceAreas`) | SV-1…SV-4, SV-7, SV-8 qua |
+| **4** | Dịch vụ (phía Customer) | SV-05 · SV-06 · PR-03 (thẻ Provider) · trang chủ. **Bắt đầu báo cáo** (use case, ERD) | SE-1…SE-6, SV-5, SV-6; demo bước 4–5. **Checkpoint 1** (xem 12.4) |
+| **5** | Đặt đơn | BK-01 (quote + create + trùng lịch) · BK-02 · BK-03 · hạn phản hồi | BK-1…BK-12 qua; CN-1…CN-4, CN-6 qua |
+| **6** | Xử lý đơn | BK-04 · BK-05 · BK-06 · BK-08 · BK-07 (Expired) · **unit test máy trạng thái (bảng 5.1)** | PV-1…PV-9, CN-5, JB-1, JB-2 qua; demo bước 6–9. **Checkpoint 2: lõi hoàn thành** |
+| **7** | Đánh giá + quản trị + bảo mật | RV-01…03 · AD-01 · BK-09 (xem) · **quét IDOR toàn bộ (9.3)** · (nếu dư: AD-02) · **Chốt phạm vi (feature freeze) cuối tuần** | RV-1…RV-7; AD-1, AD-2, AD-4; 100% bảng 9.3; demo bước 10–12 |
+| **8** | Hoàn thiện, báo cáo, demo | Responsive 360 px, loading/lỗi mọi form, kiểm tra hiệu năng (9.2), dữ liệu demo đẹp (ảnh, tên thật), hoàn thành báo cáo, tập demo 2 lần | Đạt 9.2; chạy trơn kịch bản 9.6 hai lần liên tiếp; nộp. **Không thêm chức năng mới trong tuần này** |
+
+**Báo cáo song song (mỗi tuần 1–2 giờ, đừng dồn):** T4 use case + ERD · T5 sơ đồ trạng thái (mục 5.1) · T6 sequence luồng đặt đơn · T7 chụp ảnh màn hình khi mỗi lát xong · T8 viết nốt, kiểm tra.
+
+**Nhịp làm việc đề xuất:** Thứ 2 chốt việc tuần và đưa cho AI đúng 1 lát (đính kèm `DECISIONS.md` + bảng 5.1 + AC liên quan). Thứ 3–5 xây theo từng chức năng nhỏ, mỗi chức năng một commit. Thứ 6 chạy lại AC của tuần, tick vào checklist, sửa lỗi, commit/tag cuối tuần. Cuối mỗi ngày ghi 3 dòng "đã làm / đang kẹt / ngày mai".
+
+### 12.4 Checkpoint và thứ tự cắt giảm
+
+**Checkpoint 1 (cuối tuần 4):** mục tiêu là hết S3 (Customer xem được dịch vụ đã duyệt). Nếu trễ **> 3 ngày** → áp dụng cắt giảm mức 1.
+**Checkpoint 2 (cuối tuần 6):** mục tiêu là luồng đặt → xử lý đơn chạy trọn vẹn. Nếu chưa → áp dụng cắt giảm mức 2 và dừng mọi chức năng không thuộc luồng đặt đơn.
+
+| Mức | Cắt (theo thứ tự) |
+|-----|-------------------|
+| 1 | Bộ lọc nâng cao (giữ `q`, danh mục, khu vực) · giới hạn ảnh còn 3 · PR-03 chỉ hiện tên + điểm · bỏ `Quantity` min/max (chỉ kiểm tra > 0) |
+| 2 | BK-07 (Expired) → dùng cách kiểm tra khi đọc dữ liệu (đơn quá `ExpiresAt` hiển thị là `Expired`) · BK-09 · AD-01 (chỉ khoá/mở qua Swagger) |
+| 3 | RV-03 (Admin ẩn đánh giá) · `BankInfo` · `PricingType` chỉ còn `Fixed` và `PerHour` |
+
+**Tuyệt đối không cắt** (đây là phần chấm điểm nặng và là lõi nghiệp vụ): kiểm tra quyền sở hữu/IDOR, máy trạng thái đơn, tính giá phía server và snapshot, kiểm tra trùng lịch, băm mật khẩu, duyệt Provider/dịch vụ trước khi hiển thị công khai.
+
+### 12.5 Rủi ro tiến độ
+
+| Rủi ro | Dấu hiệu | Cách xử lý |
+|--------|----------|------------|
+| Kẹt cài đặt/môi trường (SQL Server, .NET, Node) ở tuần 1 | Quá 2 ngày chưa chạy được Swagger | Dùng SQL Server LocalDB hoặc Express; ghi lại lệnh; không tối ưu sớm |
+| Phình phạm vi (muốn "thêm một chút") | Xuất hiện việc không có trong mục 12.2 | Ghi vào danh sách "sau MVP", không làm trước feature freeze |
+| AI sinh code lệch thiết kế | Tên bảng/cột/API khác tài liệu | Đưa `DECISIONS.md` mỗi phiên; yêu cầu AI chỉ làm một chức năng nhỏ; tự chạy AC trước khi chuyển tiếp |
+| Lỗi tích hợp muộn | Frontend gọi API sai hợp đồng | Làm theo lát dọc; dùng Swagger làm hợp đồng; Provider/Admin dùng bảng chung |
+| Mất thời gian vì ốm/việc khác | Trễ > 3 ngày | Áp dụng bảng cắt giảm, không kéo dài tuần 8 |
+| Báo cáo dồn cuối | Tuần 7 chưa có sơ đồ nào | Thực hiện lịch báo cáo song song ở 12.3 |
