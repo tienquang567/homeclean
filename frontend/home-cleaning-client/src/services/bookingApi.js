@@ -25,7 +25,15 @@ export async function createBooking(form) {
     contactPhone: form.contactPhone.trim(),
     note: form.note?.trim() || null,
     paymentMethod: form.paymentMethod,
+    latitude: form.location?.lat ?? null,
+    longitude: form.location?.lng ?? null,
   })
+  return data
+}
+
+// So nhan vien gan diem ghim (D57): { radiusKm, inDistrict, withinRadius, nearestKm }
+export async function getNearbyWorkers(districtId, { lat, lng }) {
+  const { data } = await http.get('/bookings/nearby-workers', { params: { districtId, latitude: lat, longitude: lng } })
   return data
 }
 
@@ -43,5 +51,11 @@ export async function getMyBooking(id) {
 
 export async function cancelMyBooking(id, reason) {
   const { data } = await http.patch(`/bookings/${id}/cancel`, { reason: reason?.trim() || null })
+  return data
+}
+
+// Danh gia nhan vien (D48): don Completed, trong 14 ngay, moi don mot lan
+export async function reviewBooking(id, { rating, comment }) {
+  const { data } = await http.post(`/bookings/${id}/review`, { rating, comment: comment?.trim() || null })
   return data
 }

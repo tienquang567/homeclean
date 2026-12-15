@@ -13,8 +13,12 @@ public class WorkerProfile
     public string Introduction { get; set; } = string.Empty;
     public int ExperienceYears { get; set; }
 
-    /// <summary>Thong tin nhan chuyen khoan (hien cho khach sau khi nhan viec).</summary>
+    /// <summary>Tai khoan nhan tien rut tu vi (D56); chi nhan vien va Admin thay.</summary>
     public string? BankInfo { get; set; }
+
+    /// <summary>Noi xuat phat nhan vien tu ghim (D57), co the trong; chi nhan vien va Admin thay.</summary>
+    public double? BaseLatitude { get; set; }
+    public double? BaseLongitude { get; set; }
 
     public WorkerApprovalStatus ApprovalStatus { get; set; } = WorkerApprovalStatus.Pending;
     public string? AdminNote { get; set; }

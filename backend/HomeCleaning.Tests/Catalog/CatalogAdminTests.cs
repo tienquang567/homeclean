@@ -143,6 +143,9 @@ public class CatalogAdminTests
     [InlineData("max-less-than-min", "MaxQuantity")]
     [InlineData("no-pricing-type", "PricingType")]
     [InlineData("duration-too-short", "DurationMinutes")]
+    [InlineData("fixed-duration-too-short", "DurationMinutes")]
+    [InlineData("persqm-duration-zero", "DurationMinutes")]
+    [InlineData("persqm-duration-too-long", "DurationMinutes")]
     [InlineData("name-too-short", "Name")]
     public async Task SV2_InvalidService_Returns400_WithFieldError(string scenario, string field)
     {
@@ -157,7 +160,12 @@ public class CatalogAdminTests
             case "perhour-no-max": body["maxQuantity"] = null; break;
             case "max-less-than-min": body["minQuantity"] = 5; body["maxQuantity"] = 3; break;
             case "no-pricing-type": body.Remove("pricingType"); break;
-            case "duration-too-short": body["durationMinutes"] = 10; break;
+            case "duration-too-short": body["durationMinutes"] = 14; break;
+            case "fixed-duration-too-short":
+                body["pricingType"] = "Fixed"; body["minQuantity"] = null; body["maxQuantity"] = null;
+                body["durationMinutes"] = 14; break;
+            case "persqm-duration-zero": body["pricingType"] = "PerSqm"; body["durationMinutes"] = 0; break;
+            case "persqm-duration-too-long": body["pricingType"] = "PerSqm"; body["durationMinutes"] = 1441; break;
             case "name-too-short": body["name"] = "A"; break;
         }
 
@@ -167,6 +175,29 @@ public class CatalogAdminTests
         var json = await res.ReadJsonAsync();
         Assert.Equal("VALIDATION_FAILED", json.GetProperty("code").GetString());
         Assert.True(json.GetProperty("errors").TryGetProperty(field, out _), $"thieu loi cho truong {field}");
+    }
+
+    // D55: theo m² duoc it hon 15 phut/m²; sua va bat/tat deu di qua PUT
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public async Task SV2_PerSqmService_AllowsShortDuration_OnCreateAndUpdate(int minutes)
+    {
+        var admin = await AdminTokenAsync(_factory, _client);
+        var body = ServiceBody(await CreateCategoryAsync(admin));
+        body["pricingType"] = "PerSqm";
+        body["durationMinutes"] = minutes;
+        body["minQuantity"] = 30;
+        body["maxQuantity"] = 150;
+
+        var created = await CreateServiceAsync(admin, body);
+        Assert.Equal(minutes, created.GetProperty("durationMinutes").GetInt32());
+
+        body["isActive"] = false;
+        var id = created.GetProperty("id").GetInt32();
+        var updated = await _client.SendAsync(HttpMethod.Put, $"{AdminServices}/{id}", admin, body);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.False((await updated.ReadJsonAsync()).GetProperty("isActive").GetBoolean());
     }
 
     [Fact]

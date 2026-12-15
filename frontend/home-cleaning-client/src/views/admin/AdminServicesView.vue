@@ -15,7 +15,7 @@ import { PRICING_TYPES, PRICING_TYPE_OPTIONS, durationText, priceText, quantityT
 const notify = useNotifyStore()
 
 const headers = [
-  { title: '', key: 'imageUrl', width: 72 },
+  { title: 'Ảnh', key: 'imageUrl', width: 88 },
   { title: 'Dịch vụ', key: 'name' },
   { title: 'Giá', key: 'price' },
   { title: 'Thời lượng', key: 'durationMinutes' },
@@ -159,10 +159,21 @@ const priceRule = (v) => {
   if (!Number.isInteger(n)) return 'Giá phải là số nguyên (đồng)'
   return (n >= 1000 && n <= 100000000) || 'Giá từ 1.000 đến 100.000.000 đ'
 }
+// Theo m²: so phut uoc tinh cho 1 m², duoc tu 1 phut (D55)
+const minDuration = computed(() => (form.pricingType === 'PerSqm' ? 1 : 15))
 const durationRule = (v) => {
   const n = toNumber(v)
-  return (Number.isInteger(n) && n >= 15 && n <= 1440) || 'Thời lượng từ 15 đến 1440 phút'
+  return (Number.isInteger(n) && n >= minDuration.value && n <= 1440) || `Thời lượng từ ${minDuration.value} đến 1440 phút`
 }
+const durationLabel = computed(() => {
+  if (isFixed.value) return 'Thời lượng (phút)'
+  return form.pricingType === 'PerSqm' ? 'Số phút ước tính cho 1 m²' : `Số phút cho mỗi ${unit.value}`
+})
+const durationHint = computed(() => {
+  if (isFixed.value) return 'Tổng thời gian làm'
+  if (form.pricingType === 'PerSqm') return 'Để ước tính giờ xong việc, không ảnh hưởng giá'
+  return `Ví dụ: 1 ${unit.value} mất bao nhiêu phút`
+})
 const quantityRule = (v) => {
   const n = toNumber(v)
   if (n === null || Number.isNaN(n)) return 'Vui lòng nhập số lượng'
@@ -236,25 +247,31 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="d-flex align-center mb-4">
-    <h1 class="text-h5">Dịch vụ</h1>
+  <div class="d-flex align-center flex-wrap ga-3 mb-5">
+    <div>
+      <h1 class="text-h5">Dịch vụ</h1>
+      <p class="text-body-2 text-medium-emphasis mt-1 mb-0">Đơn giá niêm yết cho toàn hệ thống. Đổi giá không ảnh hưởng đơn đã đặt.</p>
+    </div>
     <v-spacer />
     <v-btn color="primary" prepend-icon="mdi-plus" @click="openDialog()">Thêm dịch vụ</v-btn>
   </div>
 
   <v-card>
     <v-card-text>
-      <v-row dense class="mb-2">
-        <v-col cols="12" md="5">
-          <v-text-field v-model="search" prepend-inner-icon="mdi-magnify" label="Tìm theo tên dịch vụ" density="compact" clearable hide-details />
-        </v-col>
-        <v-col cols="12" sm="6" md="4">
-          <v-select v-model="categoryFilter" :items="[{ value: null, title: 'Tất cả danh mục' }, ...categoryOptions]" label="Danh mục" density="compact" hide-details />
-        </v-col>
-        <v-col cols="12" sm="6" md="3">
-          <v-select v-model="statusFilter" :items="STATUS_OPTIONS" label="Trạng thái" density="compact" hide-details />
-        </v-col>
-      </v-row>
+      <div class="filters">
+        <v-text-field
+          v-model="search" prepend-inner-icon="mdi-magnify" label="Tìm theo tên dịch vụ"
+          density="compact" clearable hide-details max-width="420" min-width="240"
+        />
+        <v-select
+          v-model="categoryFilter" :items="[{ value: null, title: 'Tất cả danh mục' }, ...categoryOptions]"
+          label="Danh mục" density="compact" hide-details max-width="280" min-width="200"
+        />
+        <v-select
+          v-model="statusFilter" :items="STATUS_OPTIONS" label="Trạng thái"
+          density="compact" hide-details max-width="220" min-width="180"
+        />
+      </div>
       <v-alert v-if="listError" type="error" variant="tonal" density="compact" class="mb-4">{{ listError }}</v-alert>
 
       <DataTable
@@ -367,12 +384,13 @@ onMounted(async () => {
       </v-col>
       <v-col cols="12" md="4">
         <v-text-field
+          :key="form.pricingType"
           v-model="form.durationMinutes"
-          :label="isFixed ? 'Thời lượng (phút)' : `Số phút cho mỗi ${unit}`"
+          :label="durationLabel"
           type="number"
-          min="15"
+          :min="minDuration"
           max="1440"
-          :hint="isFixed ? 'Tổng thời gian làm' : `Ví dụ: 1 ${unit} mất bao nhiêu phút`"
+          :hint="durationHint"
           persistent-hint
           :rules="[durationRule]"
           :error-messages="fieldErrors.durationMinutes"

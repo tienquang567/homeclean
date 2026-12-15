@@ -5,7 +5,8 @@ import ServiceImage from '../../components/common/ServiceImage.vue'
 import { useAuthStore } from '../../stores/auth'
 import { getService } from '../../services/catalogApi'
 import { getErrorCode, getErrorMessage } from '../../utils/apiError'
-import { PRICING_TYPES, durationText, formatMoney, priceText, quantityText } from '../../utils/labels'
+import { pageTitle } from '../../utils/brand'
+import { PRICING_TYPES, formatMoney, priceText, publicDurationText, quantityText } from '../../utils/labels'
 
 // Chi tiet dich vu cong khai (SV-06). Dich vu/danh muc dang tat -> API tra 404.
 const route = useRoute()
@@ -23,7 +24,7 @@ async function load() {
   service.value = null
   try {
     service.value = await getService(route.params.id)
-    document.title = `${service.value.name} · Dọn dẹp tại nhà`
+    document.title = pageTitle(`${service.value.name}`)
   } catch (e) {
     if (getErrorCode(e) === 'NOT_FOUND') notFound.value = true
     else error.value = getErrorMessage(e)
@@ -48,7 +49,7 @@ const bookPath = computed(() => `/customer/book/${route.params.id}`)
 </script>
 
 <template>
-  <v-container class="py-8" style="max-width: 1000px">
+  <v-container class="py-8" style="max-width: 1200px">
     <v-btn variant="text" prepend-icon="mdi-arrow-left" class="mb-4 px-0" :to="{ name: 'services' }">Tất cả dịch vụ</v-btn>
 
     <v-progress-linear v-if="loading" indeterminate color="primary" />
@@ -64,11 +65,12 @@ const bookPath = computed(() => `/customer/book/${route.params.id}`)
       <template #append><v-btn variant="text" @click="load">Thử lại</v-btn></template>
     </v-alert>
 
-    <v-row v-else-if="service">
-      <v-col cols="12" md="6">
-        <ServiceImage :src="service.imageUrl" :alt="service.name" height="320" rounded />
-      </v-col>
-      <v-col cols="12" md="6">
+    <div v-else-if="service" class="detail">
+      <div class="detail-image">
+        <ServiceImage :src="service.imageUrl" :alt="service.name" :category-id="service.categoryId" height="400" rounded="lg" />
+      </div>
+      <div class="detail-info">
+        <v-card class="pa-5 pa-sm-6">
         <v-chip size="small" variant="tonal" color="primary" class="mb-2" :to="{ name: 'services', query: { categoryId: service.categoryId } }">
           {{ service.categoryName }}
         </v-chip>
@@ -78,7 +80,7 @@ const bookPath = computed(() => `/customer/book/${route.params.id}`)
 
         <v-list density="compact" class="bg-transparent mb-4">
           <v-list-item prepend-icon="mdi-cash" title="Cách tính giá" :subtitle="PRICING_TYPES[service.pricingType]?.text" />
-          <v-list-item prepend-icon="mdi-clock-outline" title="Thời lượng" :subtitle="durationText(service)" />
+          <v-list-item prepend-icon="mdi-clock-outline" title="Thời lượng" :subtitle="publicDurationText(service)" />
           <v-list-item v-if="quantityText(service)" prepend-icon="mdi-counter" title="Số lượng" :subtitle="quantityText(service)" />
           <v-list-item prepend-icon="mdi-map-marker-outline" title="Khu vực" subtitle="Các quận nội thành Hà Nội" />
         </v-list>
@@ -96,12 +98,32 @@ const bookPath = computed(() => `/customer/book/${route.params.id}`)
           </p>
         </template>
         <p v-else class="text-caption text-medium-emphasis">Chỉ tài khoản khách hàng mới đặt lịch được.</p>
-      </v-col>
+        </v-card>
+      </div>
 
-      <v-col cols="12">
+      <div class="detail-text">
         <h2 class="text-h6 mb-2">Mô tả dịch vụ</h2>
         <p style="white-space: pre-line">{{ service.description }}</p>
-      </v-col>
-    </v-row>
+      </div>
+    </div>
   </v-container>
 </template>
+
+<style scoped>
+/* Dien thoai: anh -> gia + nut dat -> mo ta. May tinh: khung gia nam cot phai. */
+.detail {
+  display: grid;
+  gap: 24px;
+}
+@media (min-width: 960px) {
+  .detail {
+    grid-template-columns: 7fr 5fr;
+    grid-template-rows: auto 1fr;
+    grid-template-areas: 'image info' 'text info';
+    align-items: start;
+  }
+  .detail-image { grid-area: image; }
+  .detail-info { grid-area: info; }
+  .detail-text { grid-area: text; }
+}
+</style>

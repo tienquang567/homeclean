@@ -34,42 +34,35 @@ async function submit() {
 </script>
 
 <template>
-  <v-container class="py-10" style="max-width: 460px">
-    <v-card elevation="2">
-      <v-card-title class="text-h5 pt-6 px-6">Đăng nhập</v-card-title>
-      <v-card-text class="px-6">
-        <v-alert v-if="route.query.expired" type="warning" variant="tonal" density="compact" class="mb-4">
-          Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.
-        </v-alert>
-        <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">{{ error }}</v-alert>
+  <div>
+    <h1 class="text-h5 mb-1">Đăng nhập</h1>
+    <p class="text-body-2 text-medium-emphasis mb-6">Dùng chung cho khách hàng, nhân viên và quản trị viên.</p>
+    <v-alert v-if="route.query.expired" type="warning" variant="tonal" density="compact" class="mb-4">
+      Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.
+    </v-alert>
+    <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">{{ error }}</v-alert>
 
-        <v-form ref="form" @submit.prevent="submit">
-          <v-text-field
-            v-model="email"
-            label="Email"
-            type="email"
-            autocomplete="username"
-            prepend-inner-icon="mdi-email-outline"
-            :rules="[rules.required('Vui lòng nhập email'), rules.email]"
-            class="mb-2"
-          />
-          <v-text-field
-            v-model="password"
-            label="Mật khẩu"
-            :type="showPassword ? 'text' : 'password'"
-            autocomplete="current-password"
-            prepend-inner-icon="mdi-lock-outline"
-            :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
-            :rules="[rules.required('Vui lòng nhập mật khẩu')]"
-            @click:append-inner="showPassword = !showPassword"
-          />
-          <v-btn type="submit" color="primary" block size="large" class="mt-4" :loading="loading">Đăng nhập</v-btn>
-        </v-form>
-      </v-card-text>
-      <v-card-actions class="justify-center pb-6">
-        Chưa có tài khoản?
-        <v-btn variant="text" color="primary" :to="{ name: 'register' }">Đăng ký</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-container>
+    <v-form ref="form" @submit.prevent="submit">
+      <v-text-field
+        v-model="email"
+        label="Email"
+        type="email"
+        autocomplete="username"
+        prepend-inner-icon="mdi-email-outline"
+        :rules="[rules.required('Vui lòng nhập email'), rules.email]"
+        class="mb-2"
+      />
+      <v-text-field
+        v-model="password"
+        label="Mật khẩu"
+        :type="showPassword ? 'text' : 'password'"
+        autocomplete="current-password"
+        prepend-inner-icon="mdi-lock-outline"
+        :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
+        :rules="[rules.required('Vui lòng nhập mật khẩu')]"
+        @click:append-inner="showPassword = !showPassword"
+      />
+      <v-btn type="submit" color="primary" block size="large" class="mt-4" :loading="loading">Đăng nhập</v-btn>
+    </v-form>
+  </div>
 </template>

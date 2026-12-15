@@ -1,23 +1,26 @@
 <script setup>
-// Anh dich vu (D39). Chua co anh hoac anh loi -> o mau nhat voi bieu tuong.
-import { ref, watch } from 'vue'
+// Anh dich vu (D39). Chua co anh hoac anh loi -> anh minh hoa theo danh muc (neu truyen categoryId) -> bieu tuong.
+import { computed, ref, watch } from 'vue'
+import { categoryImage } from '../../utils/serviceImages'
 
 const props = defineProps({
   src: { type: String, default: null },
   alt: { type: String, default: '' },
+  categoryId: { type: Number, default: null },
   width: { type: [Number, String], default: undefined },
   height: { type: [Number, String], default: 160 },
-  rounded: { type: Boolean, default: false },
+  rounded: { type: [Boolean, String], default: false },
 })
 
 const failed = ref(false)
 watch(() => props.src, () => { failed.value = false })
+const url = computed(() => (props.src && !failed.value ? props.src : categoryImage(props.categoryId)))
 </script>
 
 <template>
   <v-img
-    v-if="src && !failed"
-    :src="src"
+    v-if="url"
+    :src="url"
     :alt="alt"
     :width="width"
     :height="height"
@@ -30,7 +33,7 @@ watch(() => props.src, () => { failed.value = false })
     :width="width"
     :height="height"
     :rounded="rounded"
-    color="blue-lighten-5"
+    color="primary-soft"
     class="d-flex align-center justify-center"
     role="img"
     :aria-label="alt ? `${alt} (chưa có ảnh)` : 'Chưa có ảnh'"

@@ -33,6 +33,8 @@ public class WorkerProfileConfiguration : IEntityTypeConfiguration<WorkerProfile
         {
             t.HasCheckConstraint("CK_WorkerProfiles_ExperienceYears", "[ExperienceYears] >= 0");
             t.HasCheckConstraint("CK_WorkerProfiles_AvgRating", "[AvgRating] >= 0 AND [AvgRating] <= 5");
+            t.HasCheckConstraint("CK_WorkerProfiles_BaseLocation",
+                "([BaseLatitude] IS NULL AND [BaseLongitude] IS NULL) OR ([BaseLatitude] IS NOT NULL AND [BaseLongitude] IS NOT NULL)");
         });
 
         // D29: khoa chinh chinh la UserId (1-1 voi Users)

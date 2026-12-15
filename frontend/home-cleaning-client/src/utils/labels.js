@@ -21,7 +21,8 @@ export const PRICING_TYPE_OPTIONS = Object.entries(PRICING_TYPES).map(([value, p
 
 const moneyFormat = new Intl.NumberFormat('vi-VN')
 export function formatMoney(value) {
-  return value === null || value === undefined ? '—' : `${moneyFormat.format(value)} đ`
+  // \u00A0: dau cach khong ngat dong, de "đ" khong rot xuong dong duoi
+  return value === null || value === undefined ? '—' : `${moneyFormat.format(value)}\u00A0đ`
 }
 
 export function formatNumber(value) {
@@ -48,6 +49,11 @@ export function durationText(service) {
   return `${formatMinutes(service.durationMinutes)} cho mỗi ${PRICING_TYPES[service.pricingType]?.unit}`
 }
 
+// Ban cho trang cong khai: dich vu theo m² tinh theo dien tich, khong ghi so phut moi m² (D55)
+export function publicDurationText(service) {
+  return service.pricingType === 'PerSqm' ? 'Tuỳ theo diện tích' : durationText(service)
+}
+
 // "Đặt từ 2 đến 8 giờ" (khong ap dung cho tron goi)
 export function quantityText(service) {
   if (service.pricingType === 'Fixed' || service.minQuantity == null) return ''
@@ -57,9 +63,9 @@ export function quantityText(service) {
 
 // ---------- Don dat lich (D40-D42) ----------
 export const BOOKING_STATUS = {
-  Pending: { text: 'Đang tìm nhân viên', color: 'info', icon: 'mdi-account-search-outline' },
+  Pending: { text: 'Đang tìm nhân viên', color: 'warning', icon: 'mdi-account-search-outline' },
   Confirmed: { text: 'Đã có nhân viên', color: 'primary', icon: 'mdi-account-check-outline' },
-  InProgress: { text: 'Đang làm', color: 'warning', icon: 'mdi-progress-clock' },
+  InProgress: { text: 'Đang làm', color: 'info', icon: 'mdi-progress-clock' },
   Completed: { text: 'Hoàn thành', color: 'success', icon: 'mdi-check-circle-outline' },
   Cancelled: { text: 'Đã huỷ', color: 'error', icon: 'mdi-close-circle-outline' },
   Expired: { text: 'Hết hạn', color: 'grey', icon: 'mdi-timer-off-outline' },
@@ -69,14 +75,55 @@ export function bookingStatus(status) {
   return BOOKING_STATUS[status] ?? { text: status ?? '—', color: 'grey', icon: 'mdi-help-circle-outline' }
 }
 
+// Cung trang thai nhung nhin tu phia nhan vien (D45)
+const WORKER_JOB_TEXT = {
+  Pending: 'Chờ nhận',
+  Confirmed: 'Đã nhận – sắp làm',
+  InProgress: 'Đang làm',
+  Completed: 'Hoàn thành',
+  Cancelled: 'Đã huỷ', // khach hoac Admin huy (D51) -> chi tiet ghi ro ai huy
+  Expired: 'Hết hạn',
+}
+
+export function jobStatus(status) {
+  const base = bookingStatus(status)
+  return { ...base, text: WORKER_JOB_TEXT[status] ?? base.text }
+}
+
 export const PAYMENT_METHODS = {
   Cash: 'Tiền mặt khi xong việc',
-  BankTransfer: 'Chuyển khoản cho nhân viên',
+  BankTransfer: 'Chuyển khoản cho HomeClean',
 }
 
 export const PAYMENT_STATUS = {
   Unpaid: 'Chưa thanh toán',
   Paid: 'Đã thanh toán',
+}
+
+// ---------- Vi nhan vien (D56) ----------
+export const WALLET_TX_TYPES = {
+  CashCommission: 'Hoa hồng đơn tiền mặt',
+  TransferIncome: 'Tiền công đơn chuyển khoản',
+  Deposit: 'Nạp tiền vào ví',
+  Withdrawal: 'Rút tiền về tài khoản',
+}
+
+export const WALLET_REQUEST_TYPES = { Deposit: 'Nạp tiền', Withdrawal: 'Rút tiền' }
+
+export const WALLET_REQUEST_STATUS = {
+  Pending: { text: 'Chờ duyệt', color: 'warning' },
+  Approved: { text: 'Đã duyệt', color: 'success' },
+  Rejected: { text: 'Từ chối', color: 'error' },
+}
+
+// 190000 -> "+190.000 đ"; -10000 -> "-10.000 đ"
+export function formatSignedMoney(value) {
+  return (value > 0 ? '+' : '') + formatMoney(value)
+}
+
+// 0.05 -> "5%"
+export function formatPercent(rate) {
+  return `${moneyFormat.format(Math.round(rate * 10000) / 100)}%`
 }
 
 export const CANCELLED_BY = {

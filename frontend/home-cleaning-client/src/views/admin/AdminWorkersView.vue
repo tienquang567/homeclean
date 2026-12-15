@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import DataTable from '../../components/common/DataTable.vue'
 import FormDialog from '../../components/common/FormDialog.vue'
+import InfoRow from '../../components/common/InfoRow.vue'
+import StatusTabs from '../../components/common/StatusTabs.vue'
 import { useNotifyStore } from '../../stores/notify'
 import {
   approveWorker, getWorker, listWorkers, reactivateWorker, rejectWorker, suspendWorker,
@@ -162,25 +164,24 @@ async function submitReason() {
 </script>
 
 <template>
-  <h1 class="text-h5 mb-4">Nhân viên</h1>
+  <h1 class="text-h5">Nhân viên</h1>
+  <p class="text-body-2 text-medium-emphasis mt-1 mb-5">Duyệt hồ sơ trước khi nhân viên được nhận việc; tạm ngưng khi có vấn đề.</p>
+
+  <StatusTabs v-model="tab" :items="TABS" class="mb-4" />
 
   <v-card>
-    <v-tabs v-model="tab" color="primary" show-arrows>
-      <v-tab v-for="t in TABS" :key="t.value" :value="t.value">{{ t.title }}</v-tab>
-    </v-tabs>
-    <v-divider />
-
     <v-card-text>
-      <v-text-field
-        v-model="search"
-        prepend-inner-icon="mdi-magnify"
-        label="Tìm theo tên, email hoặc số điện thoại"
-        density="compact"
-        clearable
-        hide-details
-        max-width="420"
-        class="mb-4"
-      />
+      <div class="filters">
+        <v-text-field
+          v-model="search"
+          prepend-inner-icon="mdi-magnify"
+          label="Tìm tên, email, SĐT"
+          density="compact"
+          clearable
+          hide-details
+          max-width="420"
+        />
+      </div>
       <v-alert v-if="listError" type="error" variant="tonal" density="compact" class="mb-4">{{ listError }}</v-alert>
 
       <DataTable
@@ -233,28 +234,15 @@ async function submitReason() {
         <v-alert v-if="detailError" type="error" variant="tonal" density="compact" class="mb-4">{{ detailError }}</v-alert>
 
         <template v-if="detail">
-          <v-row dense>
-            <v-col cols="12" sm="6"><strong>Họ tên:</strong> {{ detail.fullName }}</v-col>
-            <v-col cols="12" sm="6"><strong>Email:</strong> {{ detail.email }}</v-col>
-            <v-col cols="12" sm="6"><strong>Số điện thoại:</strong> {{ detail.phone }}</v-col>
-            <v-col cols="12" sm="6"><strong>Kinh nghiệm:</strong> {{ detail.experienceYears }} năm</v-col>
-            <v-col cols="12" sm="6"><strong>Đăng ký lúc:</strong> {{ formatDateTime(detail.createdAt) }}</v-col>
-            <v-col cols="12" sm="6"><strong>Duyệt lúc:</strong> {{ formatDateTime(detail.approvedAt) }}</v-col>
-            <v-col cols="12" sm="6"><strong>Việc hoàn thành:</strong> {{ detail.completedCount }}</v-col>
-            <v-col cols="12" sm="6">
-              <strong>Tài khoản:</strong> {{ detail.isActive ? 'Đang hoạt động' : 'Đã khoá' }}
-            </v-col>
-          </v-row>
-
-          <div class="mt-4 mb-1 font-weight-medium">Khu vực làm việc</div>
-          <div v-if="detail.districts.length">
-            <v-chip v-for="d in detail.districts" :key="d.id" size="small" class="mr-1 mb-1">{{ d.name }}</v-chip>
-          </div>
-          <div v-else class="text-medium-emphasis">Chưa chọn khu vực</div>
-
-          <div class="mt-4 mb-1 font-weight-medium">Giới thiệu</div>
-          <div v-if="detail.introduction" style="white-space: pre-line">{{ detail.introduction }}</div>
-          <div v-else class="text-medium-emphasis">Chưa viết giới thiệu</div>
+          <InfoRow icon="mdi-account-outline" label="Họ tên">{{ detail.fullName }}</InfoRow>
+          <InfoRow icon="mdi-email-outline" label="Email">{{ detail.email }}</InfoRow>
+          <InfoRow icon="mdi-phone-outline" label="Số điện thoại">{{ detail.phone }}</InfoRow>
+          <InfoRow icon="mdi-map-marker-outline" label="Khu vực">{{ detail.districts.length ? detail.districts.map((d) => d.name).join(', ') : 'Chưa chọn khu vực' }}</InfoRow>
+          <InfoRow icon="mdi-text-account" label="Giới thiệu">{{ detail.introduction || 'Chưa viết giới thiệu' }}</InfoRow>
+          <InfoRow icon="mdi-briefcase-outline" label="Kinh nghiệm">{{ detail.experienceYears }} năm, {{ detail.completedCount }} việc đã hoàn thành</InfoRow>
+          <InfoRow icon="mdi-calendar-plus" label="Đăng ký lúc">{{ formatDateTime(detail.createdAt) }}</InfoRow>
+          <InfoRow v-if="detail.approvedAt" icon="mdi-calendar-check" label="Duyệt lúc">{{ formatDateTime(detail.approvedAt) }}</InfoRow>
+          <InfoRow icon="mdi-lock-outline" label="Tài khoản">{{ detail.isActive ? 'Đang hoạt động' : 'Đã khoá' }}</InfoRow>
 
           <v-alert v-if="detail.adminNote" type="warning" variant="tonal" density="compact" class="mt-4" title="Lý do lần trước">
             {{ detail.adminNote }}

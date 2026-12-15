@@ -2,6 +2,12 @@
 import { createPinia } from 'pinia'
 import 'vuetify/styles' // CSS nen cua Vuetify: reset, chu, lop tien ich (mb-4, d-flex, text-h5...)
 import '@mdi/font/css/materialdesignicons.css'
+// Font dong goi san, khong can mang (D54)
+import '@fontsource/be-vietnam-pro/400.css'
+import '@fontsource/be-vietnam-pro/500.css'
+import '@fontsource/be-vietnam-pro/600.css'
+import '@fontsource/be-vietnam-pro/700.css'
+import './styles/main.css'
 import App from './App.vue'
 import router from './router'
 import vuetify from './plugins/vuetify'

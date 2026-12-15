@@ -2,10 +2,12 @@ using System.Threading.RateLimiting;
 using HomeCleaning.Api.Auth;
 using HomeCleaning.Api.Errors;
 using HomeCleaning.Api.Files;
+using HomeCleaning.Api.Jobs;
 using Microsoft.Extensions.FileProviders;
 using HomeCleaning.Application;
 using HomeCleaning.Application.Bookings;
 using HomeCleaning.Application.Interfaces;
+using HomeCleaning.Application.Wallet;
 using HomeCleaning.Infrastructure;
 using HomeCleaning.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
@@ -67,7 +69,16 @@ builder.Services.AddSingleton<IFileStorage>(fileStorage);
 
 // Quy tac dat lich (D40-D42) doc tu muc "Booking"; thieu muc nao thi dung gia tri mac dinh trong BookingOptions
 builder.Services.AddSingleton(builder.Configuration.GetSection("Booking").Get<BookingOptions>() ?? new BookingOptions());
+
+// Vi nhan vien + hoa hong (D56) doc tu muc "Wallet"
+var wallet = builder.Configuration.GetSection("Wallet").Get<WalletOptions>() ?? new WalletOptions();
+wallet.Validate();
+builder.Services.AddSingleton(wallet);
 builder.Services.AddJwtAuthentication(jwt);
+
+// Job nen het han don (D47). Khong chay khi test: test goi thang BookingExpiryService cho ket qua chac chan.
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<BookingExpiryWorker>();
 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
@@ -96,6 +107,14 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// "--seed-demo": chi tao du lieu demo roi thoat, khong mo API (D53)
+if (DemoSeedCommand.IsRequested(args))
+{
+    Console.OutputEncoding = System.Text.Encoding.UTF8;
+    Environment.ExitCode = await DemoSeedCommand.RunAsync(app, args);
+    return;
+}
 
 app.UseExceptionHandler(_ => { }); // noi dung loi do ApiExceptionHandler ghi
 

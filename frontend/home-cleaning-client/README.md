@@ -1,5 +1,11 @@
-# Vue 3 + Vite
+# Giao diện HomeClean
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Vue 3, Vite, Vuetify 3, Pinia, Vue Router, Axios. Cách cài đặt và chạy cả dự án: xem [README ở thư mục gốc](../../README.md).
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+| Lệnh | Việc |
+|---|---|
+| `npm install` | Cài thư viện (lần đầu) |
+| `npm run dev` | Chạy ở http://localhost:5173, cần backend ở cổng 5073 |
+| `npm run build` | Tạo bản chính thức trong `dist/` |
+
+Muốn dùng backend ở cổng khác thì đặt biến môi trường `API_TARGET`, ví dụ `$env:API_TARGET = "http://localhost:5099"` trước khi chạy `npm run dev`.

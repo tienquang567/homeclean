@@ -1,0 +1,188 @@
+/* Giao dien "HomeClean" (D54): phan Vuetify khong chinh duoc bang theme/defaults.
+   CSS cua tung component nap sau file nay -> them "html" truoc selector de duoc uu tien. */
+html {
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  background: #f8fafc;
+}
+
+.text-h1, .text-h2, .text-h3, .text-h4, .text-h5, .text-h6,
+.text-subtitle-1, .text-subtitle-2, .text-body-1, .text-body-2,
+.text-button, .text-caption, .text-overline {
+  font-family: inherit;
+}
+
+.text-h1, .text-h2, .text-h3, .text-h4, .text-h5, .text-h6 {
+  font-weight: 700 !important;
+  letter-spacing: -0.015em !important;
+}
+
+.text-subtitle-1, .text-subtitle-2, .text-body-1, .text-body-2, .text-caption {
+  letter-spacing: normal !important;
+}
+
+html .v-btn {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 600;
+}
+
+/* Thiet ke phang: nut chinh khong do bong */
+html .v-btn--variant-elevated {
+  box-shadow: none;
+}
+
+html .v-navigation-drawer .v-list-item__spacer {
+  width: 16px;
+}
+
+html .v-card,
+html .v-dialog > .v-overlay__content > .v-card,
+html .v-dialog > .v-overlay__content > form > .v-card {
+  border-radius: 12px;
+}
+
+html .v-alert {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+html .v-alert-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+
+/* Goi y / loi duoi o nhap: chu co dau can dong cao hon khi xuong dong */
+html .v-messages__message {
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+html .v-card--variant-outlined {
+  border-color: rgba(var(--v-border-color), 0.4);
+}
+
+html .v-chip--variant-outlined:not(.text-primary) {
+  border-color: rgba(var(--v-border-color), 0.4);
+}
+
+html .v-field--variant-outlined {
+  border-radius: 8px;
+}
+
+html .v-card-title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+html .v-table > .v-table__wrapper > table > thead > tr > th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #f8fafc;
+}
+
+html .v-table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bang tren dien thoai: moi dong la mot the (DataTable + bang danh muc, mobile-breakpoint) */
+html .v-data-table table:has(tr.v-data-table__tr--mobile) {
+  display: block;
+}
+
+html .v-data-table table:has(tr.v-data-table__tr--mobile) > thead {
+  display: none;
+}
+
+html .v-data-table tbody:has(> tr.v-data-table__tr--mobile) {
+  display: grid;
+  gap: 12px;
+}
+
+html .v-data-table tbody > tr.v-data-table__tr--mobile {
+  display: block;
+  padding: 8px 0;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 10px;
+}
+
+html .v-data-table .v-table__wrapper > table > tbody > tr.v-data-table__tr--mobile > td.v-data-table__td {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: auto;
+  min-height: 0;
+  padding: 5px 14px;
+  border: 0;
+}
+
+html .v-data-table__tr--mobile .v-data-table__td-title {
+  flex: 0 0 auto;
+  font-weight: 400;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+html .v-data-table__tr--mobile .v-data-table__td-value {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+html .v-data-table .v-table__wrapper:has(tr.v-data-table__tr--mobile) {
+  overflow-x: clip;
+}
+
+html .v-data-table .v-table__wrapper > table > thead > tr > th,
+html .v-data-table .v-table__wrapper > table > tbody > tr:not(.v-data-table__tr--mobile) > td {
+  padding-inline: 12px;
+}
+
+/* Hop thoai co form dai: phan giua cuon, nut Luu / Huy luon thay */
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+html .dialog-form > .v-card-text {
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+html .dialog-form > .v-card-actions {
+  flex: 0 0 auto;
+}
+
+/* Dong tu ve bang the rieng (slot #item) */
+html .v-data-table .v-table__wrapper > table > tbody > tr.card-row > td {
+  height: auto;
+  padding: 0 0 12px;
+  border: 0;
+}
+
+/* Hang o tim / loc phia tren bang */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 599px) {
+  .filters > .v-input {
+    flex: 1 1 100%;
+    max-width: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

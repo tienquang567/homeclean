@@ -24,6 +24,12 @@ const MESSAGES = {
   BOOKING_CANCEL_TOO_LATE: 'Đã quá thời hạn được huỷ đơn.',
   REVIEW_NOT_ALLOWED: 'Bạn không thể đánh giá đơn này.',
   REVIEW_DUPLICATE: 'Đơn này đã được đánh giá.',
+  USER_LOCK_NOT_ALLOWED: 'Không thể khoá tài khoản quản trị viên.',
+  WALLET_DEBT_LIMIT: 'Ví của bạn đang nợ quá mức cho phép. Hãy nạp tiền vào ví để nhận việc mới.',
+  WALLET_REQUEST_PENDING: 'Đang có một yêu cầu cùng loại chờ duyệt.',
+  WALLET_INSUFFICIENT_BALANCE: 'Số dư trong ví không đủ.',
+  WALLET_BANK_INFO_REQUIRED: 'Hãy nhập tài khoản nhận tiền trong hồ sơ nhân viên trước khi rút.',
+  WALLET_REQUEST_PROCESSED: 'Yêu cầu này đã được xử lý. Vui lòng tải lại trang.',
   FILE_INVALID: 'Tệp không hợp lệ.',
   CATEGORY_NAME_EXISTS: 'Tên danh mục đã tồn tại.',
   INTERNAL_ERROR: 'Hệ thống đang gặp lỗi. Vui lòng thử lại sau.',
@@ -34,6 +40,12 @@ const SERVER_DETAIL_CODES = new Set([
   // Dat lich (D40, D42): server noi ro sai gi, vd "Vui lòng đặt trước ít nhất 3 giờ.", "Số lượng phải từ 2 đến 8 giờ."
   'BOOKING_TIME_INVALID', 'BOOKING_QUANTITY_INVALID', 'BOOKING_LIMIT_REACHED', 'BOOKING_CANCEL_TOO_LATE',
   'BOOKING_INVALID_TRANSITION',
+  // Nhan viec (D44): "Bạn đã nhận việc này rồi.", "... cách nhau ít nhất 30 phút", "... đang bị tạm ngưng ..."
+  'BOOKING_ALREADY_TAKEN', 'BOOKING_SLOT_CONFLICT', 'WORKER_NOT_APPROVED',
+  // Danh gia (D48): "Đã quá 14 ngày kể từ khi hoàn thành ...", "Bạn đã đánh giá đơn này rồi."
+  'REVIEW_NOT_ALLOWED', 'REVIEW_DUPLICATE',
+  // Vi (D56): cau cho nhan vien va cho Admin khac nhau
+  'WALLET_DEBT_LIMIT', 'WALLET_REQUEST_PENDING', 'WALLET_INSUFFICIENT_BALANCE',
 ])
 
 export function getErrorCode(error) {

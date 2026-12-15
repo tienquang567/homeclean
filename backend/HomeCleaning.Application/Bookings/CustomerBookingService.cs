@@ -1,5 +1,6 @@
 using HomeCleaning.Application.Common;
 using HomeCleaning.Application.Interfaces;
+using HomeCleaning.Application.Wallet;
 using HomeCleaning.Core.Entities;
 using HomeCleaning.Core.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -12,12 +13,14 @@ public class CustomerBookingService
     private readonly IAppDbContext _db;
     private readonly TimeProvider _time;
     private readonly BookingOptions _options;
+    private readonly WalletOptions _wallet;
 
-    public CustomerBookingService(IAppDbContext db, TimeProvider time, BookingOptions options)
+    public CustomerBookingService(IAppDbContext db, TimeProvider time, BookingOptions options, WalletOptions wallet)
     {
         _db = db;
         _time = time;
         _options = options;
+        _wallet = wallet;
     }
 
     private DateTime Now => _time.GetUtcNow().UtcDateTime;
@@ -78,6 +81,8 @@ public class CustomerBookingService
             ExpiresAt = calc.ExpiresAtUtc,
             DistrictId = req.DistrictId,
             AddressDetail = req.AddressDetail.Trim(),
+            Latitude = req.Latitude,
+            Longitude = req.Longitude,
             ContactName = req.ContactName.Trim(),
             ContactPhone = req.ContactPhone.Trim(),
             Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
@@ -162,6 +167,16 @@ public class CustomerBookingService
             ?? throw NotFound();
 
         var showWorker = b.Worker is not null && WorkerVisibleStatuses.Contains(b.Status);
+        var now = Now;
+        var review = await _db.Reviews.AsNoTracking().Where(r => r.BookingId == b.Id)
+            .Select(r => new ReviewDto
+            {
+                Id = r.Id, Rating = r.Rating, Comment = r.Comment, IsVisible = r.IsVisible, CreatedAt = r.CreatedAt
+            })
+            .FirstOrDefaultAsync(ct);
+        DateTime? reviewDeadline = b.Status == BookingStatus.Completed && b.CompletedAt is { } completedAt
+            ? BookingRules.ReviewDeadline(completedAt, _options)
+            : null;
         return new BookingDetailDto
         {
             Id = b.Id,
@@ -182,6 +197,8 @@ public class CustomerBookingService
             WorkerName = showWorker ? b.Worker!.User.FullName : null,
             CreatedAt = b.CreatedAt,
             AddressDetail = b.AddressDetail,
+            Latitude = b.Latitude,
+            Longitude = b.Longitude,
             ContactName = b.ContactName,
             ContactPhone = b.ContactPhone,
             Note = b.Note,
@@ -196,14 +213,19 @@ public class CustomerBookingService
                 {
                     FullName = b.Worker!.User.FullName,
                     Phone = b.Worker.User.Phone,
-                    BankInfo = b.PaymentMethod == PaymentMethod.BankTransfer ? b.Worker.BankInfo : null,
                     AvgRating = b.Worker.AvgRating,
                     ReviewCount = b.Worker.ReviewCount,
                     CompletedCount = b.Worker.CompletedCount
                 }
                 : null,
-            CanCancel = BookingRules.CustomerCanCancel(b.Status, b.ScheduledStart, Now, _options),
+            TransferBankInfo = showWorker && b.PaymentMethod == PaymentMethod.BankTransfer && b.PaymentStatus == PaymentStatus.Unpaid
+                ? _wallet.PlatformBankInfo
+                : null,
+            CanCancel = BookingRules.CustomerCanCancel(b.Status, b.ScheduledStart, now, _options),
             CancelDeadline = DateTime.SpecifyKind(b.ScheduledStart.AddHours(-_options.CancelCutoffHours), DateTimeKind.Utc),
+            Review = review,
+            ReviewDeadline = reviewDeadline,
+            CanReview = review is null && b.WorkerId is not null && reviewDeadline is { } deadline && now <= deadline,
             History = await LoadHistoryAsync(b.Id, ct)
         };
     }
@@ -216,18 +238,7 @@ public class CustomerBookingService
     }
 
     private Task<List<BookingHistoryDto>> LoadHistoryAsync(int bookingId, CancellationToken ct) =>
-        _db.BookingStatusHistories.AsNoTracking()
-            .Where(h => h.BookingId == bookingId)
-            .OrderBy(h => h.CreatedAt).ThenBy(h => h.Id)
-            .Select(h => new BookingHistoryDto
-            {
-                OldStatus = h.OldStatus,
-                NewStatus = h.NewStatus,
-                ChangedByRole = h.ChangedByUser != null ? h.ChangedByUser.Role : null,
-                Note = h.Note,
-                CreatedAt = h.CreatedAt
-            })
-            .ToListAsync(ct);
+        BookingQueries.LoadHistoryAsync(_db, bookingId, ct);
 
     // ================= Huy don (BK-03, D42) =================
 

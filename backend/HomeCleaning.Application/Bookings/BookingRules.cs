@@ -94,6 +94,25 @@ public static class BookingRules
             _ => false
         };
 
+    /// <summary>D46: nhan vien bo nhan duoc khi don Confirmed va con >= 4h truoc gio hen (cung moc voi khach huy).</summary>
+    public static bool WorkerCanRelease(BookingStatus status, DateTime scheduledStartUtc, DateTime nowUtc, BookingOptions o) =>
+        status == BookingStatus.Confirmed && nowUtc <= ReleaseDeadline(scheduledStartUtc, o);
+
+    public static DateTime ReleaseDeadline(DateTime scheduledStartUtc, BookingOptions o) =>
+        DateTime.SpecifyKind(scheduledStartUtc.AddHours(-o.CancelCutoffHours), DateTimeKind.Utc);
+
+    /// <summary>D48: han cuoi khach danh gia = CompletedAt + 14 ngay.</summary>
+    public static DateTime ReviewDeadline(DateTime completedAtUtc, BookingOptions o) =>
+        DateTime.SpecifyKind(completedAtUtc.AddDays(o.ReviewWindowDays), DateTimeKind.Utc);
+
+    /// <summary>D32: hai viec trung lich neu khoang [start, end] cua chung (cong them dem di chuyen) chong len nhau.</summary>
+    public static bool Overlaps(DateTime aStart, DateTime aEnd, DateTime bStart, DateTime bEnd, BookingOptions o) =>
+        aStart < bEnd.AddMinutes(o.TravelBufferMinutes) && bStart < aEnd.AddMinutes(o.TravelBufferMinutes);
+
+    /// <summary>D45: thoi diem som nhat nhan vien duoc bam "Bat dau".</summary>
+    public static DateTime StartAvailableAt(DateTime scheduledStartUtc, BookingOptions o) =>
+        DateTime.SpecifyKind(scheduledStartUtc.AddMinutes(-o.StartEarlyMinutes), DateTimeKind.Utc);
+
     // Bo ky tu de nham (0/O, 1/I)
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 

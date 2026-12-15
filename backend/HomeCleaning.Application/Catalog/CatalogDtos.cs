@@ -33,6 +33,8 @@ public class AdminCategoryDto
 public class SaveServiceRequest : IValidatableObject
 {
     public const decimal MaxQuantityLimit = 1000;
+    /// <summary>Toi thieu cho Fixed va PerHour; PerSqm duoc tu 1 phut/m² (D55).</summary>
+    public const int MinDurationMinutes = 15;
 
     [Required(ErrorMessage = "Vui lòng nhập tên dịch vụ.")]
     [StringLength(150, MinimumLength = 3, ErrorMessage = "Tên dịch vụ từ 3 đến 150 ký tự.")]
@@ -52,7 +54,8 @@ public class SaveServiceRequest : IValidatableObject
         ErrorMessage = "Giá từ 1.000 đến 100.000.000 đ.")]
     public decimal Price { get; set; }
 
-    [Range(15, 1440, ErrorMessage = "Thời lượng từ 15 đến 1440 phút.")]
+    /// <summary>Fixed: tong so phut; PerHour: phut cho 1 gio; PerSqm: phut uoc tinh cho 1 m², khong anh huong gia (D55).</summary>
+    [Range(1, 1440, ErrorMessage = "Số phút phải từ 1 đến 1440.")]
     public int DurationMinutes { get; set; }
 
     public decimal? MinQuantity { get; set; }
@@ -65,6 +68,9 @@ public class SaveServiceRequest : IValidatableObject
     {
         if (Price != decimal.Truncate(Price))
             yield return new ValidationResult("Giá phải là số nguyên (đồng).", [nameof(Price)]);
+
+        if (PricingType != Core.Enums.PricingType.PerSqm && DurationMinutes < MinDurationMinutes)
+            yield return new ValidationResult("Thời lượng từ 15 đến 1440 phút.", [nameof(DurationMinutes)]);
 
         if (PricingType == Core.Enums.PricingType.Fixed)
         {

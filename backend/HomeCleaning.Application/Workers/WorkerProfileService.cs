@@ -38,6 +38,8 @@ public class WorkerProfileService
         profile.Introduction = req.Introduction.Trim();
         profile.ExperienceYears = req.ExperienceYears;
         profile.BankInfo = string.IsNullOrWhiteSpace(req.BankInfo) ? null : req.BankInfo.Trim();
+        profile.BaseLatitude = req.BaseLatitude;
+        profile.BaseLongitude = req.BaseLongitude;
 
         foreach (var area in profile.Areas.Where(a => !wanted.Contains(a.DistrictId)).ToList())
             profile.Areas.Remove(area);
@@ -71,6 +73,8 @@ internal static class WorkerQueries
                 Introduction = w.Introduction,
                 ExperienceYears = w.ExperienceYears,
                 BankInfo = w.BankInfo,
+                BaseLatitude = w.BaseLatitude,
+                BaseLongitude = w.BaseLongitude,
                 ApprovalStatus = w.ApprovalStatus.ToString(),
                 AdminNote = w.AdminNote,
                 ApprovedAt = w.ApprovedAt,

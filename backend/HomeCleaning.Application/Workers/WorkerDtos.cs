@@ -6,7 +6,7 @@ using HomeCleaning.Core.Enums;
 namespace HomeCleaning.Application.Workers;
 
 /// <summary>Nhan vien cap nhat ho so + khu vuc lam viec (WK-01).</summary>
-public class UpdateWorkerProfileRequest
+public class UpdateWorkerProfileRequest : IValidatableObject
 {
     [Required(ErrorMessage = "Vui lòng nhập phần giới thiệu.")]
     [StringLength(2000, MinimumLength = 20, ErrorMessage = "Giới thiệu từ 20 đến 2000 ký tự.")]
@@ -21,6 +21,13 @@ public class UpdateWorkerProfileRequest
     [Required(ErrorMessage = "Vui lòng chọn khu vực làm việc.")]
     [MinLength(1, ErrorMessage = "Chọn ít nhất một khu vực làm việc.")]
     public List<int> DistrictIds { get; set; } = [];
+
+    /// <summary>Noi xuat phat tren ban do, khong bat buoc; bo trong = xoa ghim (D57).</summary>
+    public double? BaseLatitude { get; set; }
+    public double? BaseLongitude { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
+        GeoRules.Validate(BaseLatitude, BaseLongitude, nameof(BaseLatitude), nameof(BaseLongitude));
 }
 
 /// <summary>Ly do bat buoc khi Admin tu choi / tam ngung (D35).</summary>
@@ -53,6 +60,8 @@ public class WorkerProfileDto
     public string Introduction { get; set; } = string.Empty;
     public int ExperienceYears { get; set; }
     public string? BankInfo { get; set; }
+    public double? BaseLatitude { get; set; }
+    public double? BaseLongitude { get; set; }
 
     public string ApprovalStatus { get; set; } = string.Empty;
     /// <summary>Ly do tu choi / tam ngung gan nhat.</summary>

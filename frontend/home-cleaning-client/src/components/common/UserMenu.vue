@@ -1,25 +1,18 @@
 <script setup>
-import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
-import { useNotifyStore } from '../../stores/notify'
+import { useLogout } from '../../composables/useLogout'
 import { ROLE_HOME, ROLE_LABELS } from '../../utils/roles'
 
 const auth = useAuthStore()
-const notify = useNotifyStore()
-const router = useRouter()
-
-function logout() {
-  auth.logout()
-  notify.info('Bạn đã đăng xuất.')
-  router.push({ name: 'login' })
-}
+const logout = useLogout()
 </script>
 
 <template>
   <v-menu location="bottom end">
     <template #activator="{ props }">
-      <v-btn v-bind="props" variant="text" prepend-icon="mdi-account-circle" class="text-none">
-        <span class="d-none d-sm-inline">{{ auth.user?.fullName }}</span>
+      <v-btn v-bind="props" variant="outlined" color="secondary" aria-label="Tài khoản" class="user-btn">
+        <v-icon icon="mdi-account-circle-outline" />
+        <span class="d-none d-sm-inline ml-2">{{ auth.user?.fullName }}</span>
       </v-btn>
     </template>
     <v-list density="compact" min-width="220">
@@ -31,3 +24,13 @@ function logout() {
     </v-list>
   </v-menu>
 </template>
+
+<style scoped>
+/* Dien thoai chi con bieu tuong -> nut vuong */
+@media (max-width: 599px) {
+  .user-btn {
+    min-width: 40px;
+    padding: 0;
+  }
+}
+</style>

@@ -146,6 +146,39 @@ public class BookingRulesTests
     public void CustomerCanCancel_Rules(BookingStatus status, int hoursUntilStart, bool expected) =>
         Assert.Equal(expected, BookingRules.CustomerCanCancel(status, Now.AddHours(hoursUntilStart), Now, O));
 
+    // ---------- Trung lich (D32) + gio bat dau (D45) ----------
+    [Theory]
+    [InlineData(11, 0, true)]    // sat nhau, thieu dem 30'
+    [InlineData(11, 29, true)]
+    [InlineData(11, 30, false)]  // vua du dem
+    [InlineData(7, 0, true)]     // 07:00-09:00 ket thuc dung luc viec kia bat dau
+    [InlineData(6, 30, false)]   // 06:30-08:30, cach 30'
+    public void Overlaps_UsesTravelBuffer(int hour, int minute, bool expected)
+    {
+        // Viec A: 09:00-11:00; viec B dai 2 gio bat dau luc hour:minute
+        var aStart = new DateTime(2026, 12, 20, 9, 0, 0, DateTimeKind.Utc);
+        var bStart = new DateTime(2026, 12, 20, hour, minute, 0, DateTimeKind.Utc);
+        Assert.Equal(expected, BookingRules.Overlaps(aStart, aStart.AddHours(2), bStart, bStart.AddHours(2), O));
+        Assert.Equal(expected, BookingRules.Overlaps(bStart, bStart.AddHours(2), aStart, aStart.AddHours(2), O));
+    }
+
+    [Fact]
+    public void StartAvailableAt_Is30MinutesBefore() =>
+        Assert.Equal(Now.AddHours(5).AddMinutes(-30), BookingRules.StartAvailableAt(Now.AddHours(5), O));
+
+    // ---------- Bo nhan (D46) + han danh gia (D48) ----------
+    [Theory]
+    [InlineData(BookingStatus.Confirmed, 240, true)]    // dung 4h truoc gio hen
+    [InlineData(BookingStatus.Confirmed, 239, false)]   // thieu 1 phut
+    [InlineData(BookingStatus.InProgress, 600, false)]
+    [InlineData(BookingStatus.Pending, 600, false)]
+    public void WorkerCanRelease_OnlyConfirmed_AtLeast4h(BookingStatus status, int minutesBeforeStart, bool expected) =>
+        Assert.Equal(expected, BookingRules.WorkerCanRelease(status, Now.AddMinutes(minutesBeforeStart), Now, O));
+
+    [Fact]
+    public void ReviewDeadline_Is14DaysAfterCompleted() =>
+        Assert.Equal(Now.AddDays(14), BookingRules.ReviewDeadline(Now, O));
+
     // ---------- Ma don ----------
     [Fact]
     public void BookingCode_Format()

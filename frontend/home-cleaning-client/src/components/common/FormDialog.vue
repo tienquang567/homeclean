@@ -27,7 +27,7 @@ async function submit() {
   <v-dialog v-model="open" :max-width="maxWidth" :persistent="loading">
     <v-card>
       <v-card-title class="text-wrap">{{ title }}</v-card-title>
-      <v-form ref="form" @submit.prevent="submit">
+      <v-form ref="form" class="dialog-form" @submit.prevent="submit">
         <v-card-text>
           <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">{{ error }}</v-alert>
           <slot />

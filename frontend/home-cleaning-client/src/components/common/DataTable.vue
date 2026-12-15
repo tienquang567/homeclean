@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 // Bang dung chung (D21) boc v-data-table-server: phan trang o server theo D36 ({ items, total, page, pageSize }).
 // Trang cha giu page/pageSize (v-model) va tai du lieu khi nhan su kien "load".
+// Man hinh nho (< 960px): moi dong thanh mot the "nhan - noi dung" (D54), CSS trong main.css.
 // O tung cot co the tuy bien qua slot giong v-data-table: #item.<key>="{ item }".
 const props = defineProps({
   headers: { type: Array, required: true },
@@ -37,6 +38,8 @@ function onOptions(options) {
     :items-per-page-options="[10, 20, 50]"
     :no-data-text="noDataText"
     loading-text="Đang tải..."
+    :mobile="null"
+    mobile-breakpoint="md"
     hover
     @update:options="onOptions"
   >

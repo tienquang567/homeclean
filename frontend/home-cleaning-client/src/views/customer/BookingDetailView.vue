@@ -1,17 +1,22 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import BookingHistory from '../../components/common/BookingHistory.vue'
 import FormDialog from '../../components/common/FormDialog.vue'
+import InfoRow from '../../components/common/InfoRow.vue'
 import { useNotifyStore } from '../../stores/notify'
-import { cancelMyBooking, getMyBooking } from '../../services/bookingApi'
+import { cancelMyBooking, getMyBooking, reviewBooking } from '../../services/bookingApi'
 import { getErrorCode, getErrorMessage, getFieldErrors } from '../../utils/apiError'
+import { toPoint } from '../../utils/geo'
 import { rules } from '../../utils/validators'
+import { pageTitle } from '../../utils/brand'
 import {
-  CANCELLED_BY, PAYMENT_METHODS, PAYMENT_STATUS, actorText, bookingStatus, formatDateTime, formatMoney,
+  CANCELLED_BY, PAYMENT_METHODS, PAYMENT_STATUS, bookingStatus, formatDateTime, formatMoney,
   formatSchedule, quantityUnitText,
 } from '../../utils/labels'
 
 // Chi tiet don cua khach (BK-02, BK-03; D41, D42). Thong tin nhan vien chi co khi da co nguoi nhan.
+const MapBox = defineAsyncComponent(() => import('../../components/map/MapBox.vue'))
 const route = useRoute()
 const notify = useNotifyStore()
 
@@ -26,7 +31,7 @@ async function load() {
   notFound.value = false
   try {
     booking.value = await getMyBooking(route.params.id)
-    document.title = `Đơn ${booking.value.bookingCode} · Dọn dẹp tại nhà`
+    document.title = pageTitle(`Đơn ${booking.value.bookingCode}`)
   } catch (e) {
     booking.value = null
     if (getErrorCode(e) === 'NOT_FOUND') notFound.value = true
@@ -37,6 +42,7 @@ async function load() {
 }
 watch(() => route.params.id, (id) => { if (id) load() }, { immediate: true })
 
+const place = computed(() => toPoint(booking.value?.latitude, booking.value?.longitude))
 const status = computed(() => bookingStatus(booking.value?.status))
 const isPending = computed(() => booking.value?.status === 'Pending')
 const isConfirmed = computed(() => booking.value?.status === 'Confirmed')
@@ -76,6 +82,36 @@ async function submitCancel() {
     cancelling.value = false
   }
 }
+
+// ----- Danh gia nhan vien (RV-01, D48): don hoan thanh, trong 14 ngay, moi don mot lan -----
+const reviewForm = ref({ rating: 0, comment: '' })
+const reviewing = ref(false)
+const reviewError = ref('')
+const RATING_TEXT = ['', 'Rất tệ', 'Chưa tốt', 'Bình thường', 'Tốt', 'Rất tốt']
+
+// Tren dien thoai khung danh gia nam cuoi trang -> nut o dau trang cuon toi do
+function scrollToReview() {
+  document.querySelector('[data-testid=review-card]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
+async function submitReview() {
+  if (!reviewForm.value.rating) {
+    reviewError.value = 'Vui lòng chọn số sao.'
+    return
+  }
+  reviewing.value = true
+  reviewError.value = ''
+  try {
+    await reviewBooking(booking.value.id, reviewForm.value)
+    notify.success('Cảm ơn bạn đã đánh giá!')
+    booking.value = await getMyBooking(booking.value.id) // lay lai diem moi cua nhan vien
+  } catch (e) {
+    reviewError.value = getErrorMessage(e)
+    if (e?.response?.status === 409) getMyBooking(booking.value.id).then((b) => { booking.value = b }).catch(() => {})
+  } finally {
+    reviewing.value = false
+  }
+}
 </script>
 
 <template>
@@ -97,9 +133,14 @@ async function submitCancel() {
   </v-alert>
 
   <template v-else-if="booking">
-    <div class="d-flex align-center flex-wrap ga-2 mb-4">
-      <h1 class="text-h5">Đơn {{ booking.bookingCode }}</h1>
-      <v-chip :color="status.color" :prepend-icon="status.icon" variant="tonal">{{ status.text }}</v-chip>
+    <div class="d-flex align-center flex-wrap ga-2 mb-5">
+      <div>
+        <div class="d-flex align-center flex-wrap ga-3">
+          <h1 class="text-h5">Đơn {{ booking.bookingCode }}</h1>
+          <v-chip :color="status.color" :prepend-icon="status.icon" variant="tonal" size="small">{{ status.text }}</v-chip>
+        </div>
+        <p class="text-body-2 text-medium-emphasis mb-0 mt-1">{{ booking.serviceName }} · {{ formatMoney(booking.totalPrice) }}</p>
+      </div>
       <v-spacer />
       <v-btn variant="text" prepend-icon="mdi-refresh" :loading="loading" @click="load">Tải lại</v-btn>
       <v-btn v-if="booking.canCancel" color="error" variant="tonal" prepend-icon="mdi-close" @click="openCancel">
@@ -108,7 +149,7 @@ async function submitCancel() {
     </div>
 
     <!-- Thong bao theo trang thai -->
-    <v-alert v-if="isPending" type="info" variant="tonal" class="mb-4" icon="mdi-account-search-outline">
+    <v-alert v-if="isPending" type="warning" variant="tonal" class="mb-4" icon="mdi-account-search-outline">
       Đang tìm nhân viên cho bạn. Khi có người nhận, tên và số điện thoại của nhân viên sẽ hiện ở đây.
       <div class="text-caption mt-1">
         Nếu đến {{ formatDateTime(booking.expiresAt) }} chưa có ai nhận, đơn sẽ tự hết hạn (bạn không mất phí).
@@ -124,74 +165,69 @@ async function submitCancel() {
       Đơn đã bị huỷ bởi {{ CANCELLED_BY[booking.cancelledBy] ?? '—' }}.
       <div v-if="booking.cancelReason" class="mt-1">Lý do: {{ booking.cancelReason }}</div>
     </v-alert>
+    <v-alert v-else-if="booking.canReview" type="success" variant="tonal" class="mb-4" icon="mdi-star-outline">
+      Đơn đã hoàn thành. Hãy đánh giá nhân viên trước {{ formatDateTime(booking.reviewDeadline) }} để giúp các khách khác nhé.
+      <div class="mt-2"><v-btn variant="tonal" size="small" @click="scrollToReview">Đánh giá</v-btn></div>
+    </v-alert>
     <v-alert v-else-if="booking.status === 'Expired'" type="warning" variant="tonal" class="mb-4">
       Chưa có nhân viên nhận đơn trong thời hạn nên đơn đã hết hạn. Bạn có thể đặt lại vào giờ khác.
-      <template #append>
-        <v-btn variant="tonal" :to="{ name: 'customer-book', params: { serviceId: booking.serviceId } }">Đặt lại</v-btn>
-      </template>
+      <div class="mt-2">
+        <v-btn variant="tonal" size="small" :to="{ name: 'customer-book', params: { serviceId: booking.serviceId } }">Đặt lại</v-btn>
+      </div>
     </v-alert>
 
-    <v-row>
-      <v-col cols="12" md="7">
-        <v-card class="mb-4">
+    <!-- May tinh: 2 cot. Dien thoai: thong tin -> nhan vien / thanh toan -> lich su -->
+    <div class="detail">
+      <div class="area-info">
+        <v-card>
           <v-card-title class="text-subtitle-1 font-weight-bold">Thông tin đơn</v-card-title>
           <v-divider />
-          <v-list density="compact">
-            <v-list-item prepend-icon="mdi-broom" title="Dịch vụ" :subtitle="booking.serviceName" />
-            <v-list-item prepend-icon="mdi-calendar-clock" title="Thời gian" :subtitle="formatSchedule(booking.scheduledStart, booking.scheduledEnd)" />
-            <v-list-item prepend-icon="mdi-counter" title="Số lượng" :subtitle="quantityUnitText(booking.pricingType, booking.quantity)" />
-            <v-list-item prepend-icon="mdi-map-marker-outline" title="Địa chỉ" :subtitle="`${booking.addressDetail}, ${booking.districtName}`" />
-            <v-list-item prepend-icon="mdi-account-outline" title="Người liên hệ" :subtitle="`${booking.contactName} · ${booking.contactPhone}`" />
-            <v-list-item v-if="booking.note" prepend-icon="mdi-note-text-outline" title="Ghi chú">
-              <v-list-item-subtitle style="white-space: pre-line; -webkit-line-clamp: unset">{{ booking.note }}</v-list-item-subtitle>
-            </v-list-item>
-            <v-list-item prepend-icon="mdi-calendar-plus" title="Đặt lúc" :subtitle="formatDateTime(booking.createdAt)" />
-          </v-list>
-        </v-card>
-
-        <v-card>
-          <v-card-title class="text-subtitle-1 font-weight-bold">Lịch sử trạng thái</v-card-title>
-          <v-divider />
-          <v-card-text>
-            <v-timeline side="end" density="compact" align="start" truncate-line="both">
-              <v-timeline-item
-                v-for="(h, i) in booking.history"
-                :key="i"
-                :dot-color="bookingStatus(h.newStatus).color"
-                size="small"
-              >
-                <div class="font-weight-medium">{{ bookingStatus(h.newStatus).text }}</div>
-                <div class="text-caption text-medium-emphasis">
-                  {{ formatDateTime(h.createdAt) }} · {{ actorText(h.changedByRole) }}
-                </div>
-                <div v-if="h.note" class="text-body-2">{{ h.note }}</div>
-              </v-timeline-item>
-            </v-timeline>
+          <v-card-text class="py-2">
+            <InfoRow icon="mdi-broom" label="Dịch vụ">{{ booking.serviceName }}</InfoRow>
+            <InfoRow icon="mdi-calendar-clock" label="Thời gian">{{ formatSchedule(booking.scheduledStart, booking.scheduledEnd) }}</InfoRow>
+            <InfoRow icon="mdi-counter" label="Số lượng">{{ quantityUnitText(booking.pricingType, booking.quantity) }}</InfoRow>
+            <InfoRow icon="mdi-map-marker-outline" label="Địa chỉ">{{ booking.addressDetail }}, {{ booking.districtName }}</InfoRow>
+            <InfoRow icon="mdi-account-outline" label="Người liên hệ">{{ booking.contactName }} · {{ booking.contactPhone }}</InfoRow>
+            <InfoRow v-if="booking.note" icon="mdi-note-text-outline" label="Ghi chú">{{ booking.note }}</InfoRow>
+            <InfoRow icon="mdi-calendar-plus" label="Đặt lúc">{{ formatDateTime(booking.createdAt) }}</InfoRow>
+            <MapBox v-if="place" :pin="place" :height="220" label="Bản đồ nhà bạn" class="my-3" />
           </v-card-text>
         </v-card>
-      </v-col>
+      </div>
 
-      <v-col cols="12" md="5">
-        <v-card class="mb-4">
-          <v-card-title class="text-subtitle-1 font-weight-bold">Thanh toán</v-card-title>
+      <div class="area-side">
+        <!-- Danh gia: chi don da hoan thanh -->
+        <v-card v-if="booking.status === 'Completed'" data-testid="review-card">
+          <v-card-title class="text-subtitle-1 font-weight-bold">Đánh giá nhân viên</v-card-title>
           <v-divider />
-          <v-card-text>
-            <div class="d-flex justify-space-between mb-2">
-              <span class="text-medium-emphasis">Đơn giá</span><span>{{ formatMoney(booking.unitPrice) }}</span>
+          <v-card-text v-if="booking.review">
+            <v-rating :model-value="booking.review.rating" readonly density="compact" color="amber" />
+            <div v-if="booking.review.comment" class="mt-1" style="white-space: pre-line">{{ booking.review.comment }}</div>
+            <div class="text-caption text-medium-emphasis mt-1">Bạn đánh giá lúc {{ formatDateTime(booking.review.createdAt) }}</div>
+            <v-alert v-if="!booking.review.isVisible" type="warning" variant="tonal" density="compact" class="mt-3">
+              Đánh giá này đã bị quản trị viên ẩn nên không tính vào điểm của nhân viên.
+            </v-alert>
+          </v-card-text>
+          <v-card-text v-else-if="booking.canReview">
+            <v-alert v-if="reviewError" type="error" variant="tonal" density="compact" class="mb-3">{{ reviewError }}</v-alert>
+            <div class="d-flex align-center flex-wrap ga-2">
+              <v-rating v-model="reviewForm.rating" hover color="amber" active-color="amber" :disabled="reviewing" />
+              <span class="text-body-2 text-medium-emphasis">{{ RATING_TEXT[reviewForm.rating] }}</span>
             </div>
-            <div class="d-flex justify-space-between mb-2">
-              <span class="text-medium-emphasis">Số lượng</span><span>{{ quantityUnitText(booking.pricingType, booking.quantity) }}</span>
+            <v-textarea
+              v-model="reviewForm.comment" label="Nhận xét (không bắt buộc)" rows="2" auto-grow class="mt-2"
+              counter="1000" maxlength="1000" :disabled="reviewing"
+            />
+            <div class="d-flex align-center flex-wrap ga-2">
+              <span class="text-caption text-medium-emphasis">Hạn đánh giá: {{ formatDateTime(booking.reviewDeadline) }}</span>
+              <v-spacer />
+              <v-btn color="primary" variant="flat" prepend-icon="mdi-star" :loading="reviewing" @click="submitReview">
+                Gửi đánh giá
+              </v-btn>
             </div>
-            <div class="d-flex justify-space-between align-center mb-3">
-              <span class="font-weight-bold">Tổng tiền</span>
-              <span class="text-h6 text-primary font-weight-bold">{{ formatMoney(booking.totalPrice) }}</span>
-            </div>
-            <div class="d-flex justify-space-between mb-1">
-              <span class="text-medium-emphasis">Cách trả</span><span>{{ PAYMENT_METHODS[booking.paymentMethod] }}</span>
-            </div>
-            <div class="d-flex justify-space-between">
-              <span class="text-medium-emphasis">Tình trạng</span><span>{{ PAYMENT_STATUS[booking.paymentStatus] }}</span>
-            </div>
+          </v-card-text>
+          <v-card-text v-else class="text-medium-emphasis">
+            Đã quá hạn đánh giá (14 ngày sau khi hoàn thành).
           </v-card-text>
         </v-card>
 
@@ -215,16 +251,51 @@ async function submitCancel() {
             <v-btn :href="`tel:${booking.worker.phone}`" prepend-icon="mdi-phone" variant="tonal" color="primary" block>
               {{ booking.worker.phone }}
             </v-btn>
-            <v-alert v-if="booking.worker.bankInfo" type="info" variant="tonal" density="compact" class="mt-3" title="Chuyển khoản cho nhân viên">
-              {{ booking.worker.bankInfo }}
-            </v-alert>
           </v-card-text>
           <v-card-text v-else class="text-medium-emphasis">
             {{ isPending ? 'Chưa có nhân viên nhận đơn.' : 'Không có thông tin nhân viên.' }}
           </v-card-text>
         </v-card>
-      </v-col>
-    </v-row>
+
+        <v-card>
+          <v-card-title class="text-subtitle-1 font-weight-bold">Thanh toán</v-card-title>
+          <v-divider />
+          <v-card-text>
+            <v-alert v-if="booking.transferBankInfo" type="info" variant="tonal" density="compact" class="mb-4" title="Chuyển khoản cho HomeClean">
+              <div>{{ booking.transferBankInfo }}</div>
+              <div>Nội dung: <strong>{{ booking.bookingCode }}</strong></div>
+              <div class="text-caption mt-1">Chuyển sau khi xong việc. Đơn đổi thành "Đã thanh toán" khi HomeClean nhận được tiền.</div>
+            </v-alert>
+            <div class="d-flex justify-space-between mb-2">
+              <span class="text-medium-emphasis">Đơn giá</span><span>{{ formatMoney(booking.unitPrice) }}</span>
+            </div>
+            <div class="d-flex justify-space-between mb-2">
+              <span class="text-medium-emphasis">Số lượng</span><span>{{ quantityUnitText(booking.pricingType, booking.quantity) }}</span>
+            </div>
+            <div class="d-flex justify-space-between align-center mb-3">
+              <span class="font-weight-bold">Tổng tiền</span>
+              <span class="text-h6 text-primary font-weight-bold">{{ formatMoney(booking.totalPrice) }}</span>
+            </div>
+            <div class="d-flex justify-space-between mb-1">
+              <span class="text-medium-emphasis">Cách trả</span><span>{{ PAYMENT_METHODS[booking.paymentMethod] }}</span>
+            </div>
+            <div class="d-flex justify-space-between">
+              <span class="text-medium-emphasis">Tình trạng</span><span>{{ PAYMENT_STATUS[booking.paymentStatus] }}</span>
+            </div>
+          </v-card-text>
+        </v-card>
+      </div>
+
+      <div class="area-history">
+        <v-card>
+          <v-card-title class="text-subtitle-1 font-weight-bold">Lịch sử trạng thái</v-card-title>
+          <v-divider />
+          <v-card-text>
+            <BookingHistory :history="booking.history" viewer="Customer" />
+          </v-card-text>
+        </v-card>
+      </div>
+    </div>
 
     <FormDialog
       v-model="cancelOpen"
@@ -252,3 +323,29 @@ async function submitCancel() {
     </FormDialog>
   </template>
 </template>
+
+<style scoped>
+.detail {
+  display: grid;
+  gap: 16px;
+}
+.detail > div {
+  min-width: 0;
+}
+.area-side {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+@media (min-width: 960px) {
+  .detail {
+    grid-template-columns: 7fr 5fr;
+    grid-template-areas: 'info side' 'history side';
+    grid-template-rows: auto 1fr;
+    gap: 20px;
+  }
+  .area-info { grid-area: info; }
+  .area-side { grid-area: side; }
+  .area-history { grid-area: history; }
+}
+</style>

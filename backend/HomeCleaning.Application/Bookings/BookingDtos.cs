@@ -21,7 +21,7 @@ public class QuoteBookingRequest
     public decimal? Quantity { get; set; }
 }
 
-public class CreateBookingRequest : QuoteBookingRequest
+public class CreateBookingRequest : QuoteBookingRequest, IValidatableObject
 {
     [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn khu vực.")]
     public int DistrictId { get; set; }
@@ -43,6 +43,13 @@ public class CreateBookingRequest : QuoteBookingRequest
 
     [Required(ErrorMessage = "Vui lòng chọn cách thanh toán.")]
     public PaymentMethod? PaymentMethod { get; set; }
+
+    /// <summary>Vi tri ghim tren ban do, khong bat buoc (D57).</summary>
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
+        GeoRules.Validate(Latitude, Longitude, nameof(Latitude), nameof(Longitude));
 }
 
 public class CancelBookingRequest
@@ -96,8 +103,6 @@ public class WorkerContactDto
 {
     public string FullName { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
-    /// <summary>Chi tra khi khach chon chuyen khoan.</summary>
-    public string? BankInfo { get; set; }
     public decimal AvgRating { get; set; }
     public int ReviewCount { get; set; }
     public int CompletedCount { get; set; }
@@ -118,6 +123,8 @@ public class BookingDetailDto : BookingListItem
     public decimal UnitPrice { get; set; }
     public int DistrictId { get; set; }
     public string AddressDetail { get; set; } = string.Empty;
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public string ContactName { get; set; } = string.Empty;
     public string ContactPhone { get; set; } = string.Empty;
     public string? Note { get; set; }
@@ -128,9 +135,19 @@ public class BookingDetailDto : BookingListItem
     public string? CancelReason { get; set; }
     public CancelledBy? CancelledBy { get; set; }
     public WorkerContactDto? Worker { get; set; }
+    /// <summary>Tai khoan HomeClean de khach chuyen tien (D56): don chuyen khoan da co nhan vien va chua thanh toan.</summary>
+    public string? TransferBankInfo { get; set; }
     /// <summary>Server tinh theo D42 de giao dien khong tu doan.</summary>
     public bool CanCancel { get; set; }
     /// <summary>Han cuoi khach tu huy don da xac nhan (gio hen - 4h).</summary>
     public DateTime CancelDeadline { get; set; }
+
+    /// <summary>Danh gia cua khach cho don nay (ke ca khi Admin da an) - D49.</summary>
+    public ReviewDto? Review { get; set; }
+    /// <summary>D48: Completed, chua danh gia, con trong 14 ngay.</summary>
+    public bool CanReview { get; set; }
+    /// <summary>Han cuoi danh gia; null khi chua hoan thanh.</summary>
+    public DateTime? ReviewDeadline { get; set; }
+
     public List<BookingHistoryDto> History { get; set; } = [];
 }

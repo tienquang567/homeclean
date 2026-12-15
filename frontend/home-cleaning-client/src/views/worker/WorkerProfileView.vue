@@ -2,9 +2,11 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useNotifyStore } from '../../stores/notify'
+import LocationPicker from '../../components/map/LocationPicker.vue'
 import { getDistricts } from '../../services/catalogApi'
 import { getMyWorkerProfile, updateMyWorkerProfile } from '../../services/workerApi'
 import { getErrorMessage, getFieldErrors } from '../../utils/apiError'
+import { districtCenter, toPoint } from '../../utils/geo'
 import { rules } from '../../utils/validators'
 import { workerStatus } from '../../utils/labels'
 
@@ -18,10 +20,13 @@ const profile = ref(null)
 const districts = ref([])
 
 const form = ref(null)
-const model = reactive({ introduction: '', experienceYears: 0, bankInfo: '', districtIds: [] })
+const model = reactive({ introduction: '', experienceYears: 0, bankInfo: '', districtIds: [], base: null })
 const saving = ref(false)
 const saveError = ref('')
 const fieldErrors = ref({})
+
+// Chua ghim: dua ban do toi khu vuc lam viec dau tien
+const mapFocus = computed(() => districtCenter(districts.value.find((d) => d.id === model.districtIds[0])?.name))
 
 const status = computed(() => workerStatus(profile.value?.approvalStatus))
 
@@ -49,6 +54,7 @@ function fillForm(p) {
   model.experienceYears = p.experienceYears ?? 0
   model.bankInfo = p.bankInfo ?? ''
   model.districtIds = p.districts.map((d) => d.id)
+  model.base = toPoint(p.baseLatitude, p.baseLongitude)
 }
 
 async function load() {
@@ -78,6 +84,8 @@ async function save() {
       experienceYears: Number(model.experienceYears) || 0,
       bankInfo: model.bankInfo?.trim() || null,
       districtIds: model.districtIds,
+      baseLatitude: model.base?.lat ?? null,
+      baseLongitude: model.base?.lng ?? null,
     })
     fillForm(updated)
     notify.success(wasRejected ? 'Đã lưu và gửi lại hồ sơ để duyệt.' : 'Đã lưu hồ sơ nhân viên.')
@@ -106,7 +114,7 @@ onMounted(load)
   </v-alert>
 
   <v-row v-else-if="profile">
-    <v-col cols="12" md="8">
+    <v-col cols="12" md="8" order="2" order-md="1">
       <v-card>
         <v-card-title>Thông tin nhận việc</v-card-title>
         <v-card-text>
@@ -148,10 +156,17 @@ onMounted(load)
               :error-messages="fieldErrors.districtIds"
               class="mb-4"
             />
+            <div class="mb-6">
+              <div class="font-weight-medium">Nơi xuất phát (tuỳ chọn)</div>
+              <p class="text-body-2 text-medium-emphasis mb-2">
+                Bấm vào bản đồ để ghim nơi bạn thường đi làm từ đó. Việc gần bạn sẽ hiện trước. Khách không thấy vị trí này.
+              </p>
+              <LocationPicker v-model="model.base" :focus="mapFocus" label="Bản đồ ghim nơi xuất phát" :error-messages="fieldErrors.baseLatitude" />
+            </div>
             <v-textarea
               v-model="model.bankInfo"
-              label="Thông tin nhận chuyển khoản (không bắt buộc)"
-              hint="Ví dụ: Vietcombank 0123456789 - NGUYEN VAN A. Khách chỉ thấy sau khi bạn nhận việc."
+              label="Tài khoản nhận tiền rút từ ví (tuỳ chọn)"
+              hint="Ví dụ: Vietcombank 0123456789 - NGUYEN VAN A. Dùng để nhận tiền khi bạn rút từ ví."
               persistent-hint
               rows="2"
               auto-grow
@@ -165,7 +180,7 @@ onMounted(load)
       </v-card>
     </v-col>
 
-    <v-col cols="12" md="4">
+    <v-col cols="12" md="4" order="1" order-md="2">
       <v-card>
         <v-card-title class="d-flex align-center">
           Trạng thái
@@ -183,13 +198,14 @@ onMounted(load)
           >
             {{ profile.adminNote }}
           </v-alert>
-          <v-list density="compact" class="mt-2">
-            <v-list-item title="Việc đã hoàn thành" :subtitle="String(profile.completedCount)" />
-            <v-list-item
-              title="Đánh giá trung bình"
-              :subtitle="profile.reviewCount ? `${profile.avgRating} ★ (${profile.reviewCount} đánh giá)` : 'Chưa có'"
-            />
-          </v-list>
+          <div class="d-flex justify-space-between text-body-2 mt-4">
+            <span class="text-medium-emphasis">Việc đã hoàn thành</span>
+            <span class="font-weight-bold">{{ profile.completedCount }}</span>
+          </div>
+          <div class="d-flex justify-space-between text-body-2 mt-2">
+            <span class="text-medium-emphasis">Đánh giá</span>
+            <span class="font-weight-bold">{{ profile.reviewCount ? `${profile.avgRating.toFixed(1)} ★ (${profile.reviewCount})` : 'Chưa có' }}</span>
+          </div>
         </v-card-text>
       </v-card>
     </v-col>

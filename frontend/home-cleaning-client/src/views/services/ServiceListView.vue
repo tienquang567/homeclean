@@ -60,7 +60,7 @@ const title = computed(() => categories.value.find((c) => c.id === categoryId.va
 </script>
 
 <template>
-  <v-container class="py-8" style="max-width: 1200px">
+  <v-container class="py-8" style="max-width: 1280px">
     <h1 class="text-h4 mb-1">{{ title }}</h1>
     <p class="text-medium-emphasis mb-6">Giá niêm yết rõ ràng. Đặt lịch xong, nhân viên trong khu vực của bạn sẽ nhận việc.</p>
 
@@ -68,7 +68,7 @@ const title = computed(() => categories.value.find((c) => c.id === categoryId.va
       <v-text-field
         v-model="searchText"
         prepend-inner-icon="mdi-magnify"
-        label="Tìm dịch vụ (ví dụ: dọn nhà, máy lạnh, sofa...)"
+        label="Tìm dịch vụ (dọn nhà, sofa...)"
         variant="outlined"
         density="comfortable"
         clearable
@@ -105,7 +105,7 @@ const title = computed(() => categories.value.find((c) => c.id === categoryId.va
       </p>
 
       <v-row v-if="items.length">
-        <v-col v-for="s in items" :key="s.id" cols="12" sm="6" md="4" lg="3">
+        <v-col v-for="s in items" :key="s.id" cols="12" sm="6" md="4">
           <ServiceCard :service="s" />
         </v-col>
       </v-row>

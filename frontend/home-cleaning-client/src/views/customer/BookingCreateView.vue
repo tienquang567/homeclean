@@ -2,12 +2,15 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ServiceImage from '../../components/common/ServiceImage.vue'
+import LocationPicker from '../../components/map/LocationPicker.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useNotifyStore } from '../../stores/notify'
 import { getDistricts, getService } from '../../services/catalogApi'
-import { createBooking, quoteBooking } from '../../services/bookingApi'
+import { createBooking, getNearbyWorkers, quoteBooking } from '../../services/bookingApi'
 import { getErrorCode, getErrorMessage, getFieldErrors } from '../../utils/apiError'
+import { districtCenter, formatKm } from '../../utils/geo'
 import { rules } from '../../utils/validators'
+import { pageTitle } from '../../utils/brand'
 import {
   PAYMENT_METHODS, PRICING_TYPES, formatDateTime, formatMinutes, formatMoney, formatSchedule,
   priceText, quantityText, quantityUnitText, vnDateString,
@@ -44,6 +47,7 @@ const form = reactive({
   contactName: auth.user?.fullName ?? '',
   contactPhone: auth.user?.phone ?? '',
   note: '',
+  location: null, // { lat, lng }, khong bat buoc (D57)
   paymentMethod: 'Cash',
 })
 
@@ -55,8 +59,11 @@ async function load() {
     const [s, d] = await Promise.all([getService(form.serviceId), getDistricts()])
     service.value = s
     districts.value = d
+    // Khu vuc chon san tu trang chu (?districtId=); khong co trong danh sach thi bo qua
+    const preset = Number(route.query.districtId)
+    if (!form.districtId && d.some((x) => x.id === preset)) form.districtId = preset
     form.quantity = s.pricingType === 'Fixed' ? null : s.minQuantity
-    document.title = `Đặt lịch: ${s.name} · Dọn dẹp tại nhà`
+    document.title = pageTitle(`Đặt lịch: ${s.name}`)
   } catch (e) {
     if (getErrorCode(e) === 'NOT_FOUND') notFound.value = true
     else loadError.value = getErrorMessage(e)
@@ -69,6 +76,13 @@ load()
 const isFixed = computed(() => service.value?.pricingType === 'Fixed')
 const unit = computed(() => PRICING_TYPES[service.value?.pricingType]?.unit ?? '')
 const quantityStep = computed(() => (service.value?.pricingType === 'PerHour' ? 0.5 : 1))
+
+// Nut − / +: moi lan bam 30 phut (theo gio) hoac 5 m², khong vuot gioi han cua dich vu. Van go so truc tiep duoc.
+function changeQuantity(direction) {
+  const s = service.value
+  const next = (Number(form.quantity) || 0) + direction * (s.pricingType === 'PerHour' ? 0.5 : 5)
+  form.quantity = Math.min(s.maxQuantity, Math.max(s.minQuantity, next))
+}
 
 // Thoi luong uoc tinh o trinh duyet chi de an bot cac gio chac chan qua 21:00; server van kiem tra lai
 const estimatedMinutes = computed(() => {
@@ -151,6 +165,30 @@ async function runQuote() {
 watch(() => [form.date, form.time, form.quantity, service.value?.id], scheduleQuote)
 onBeforeUnmount(() => clearTimeout(quoteTimer))
 
+// ----- Nhan vien gan nha (D57): chi la goi y, loi thi an di, khong chan dat lich -----
+const districtName = computed(() => districts.value.find((d) => d.id === form.districtId)?.name)
+const mapFocus = computed(() => districtCenter(districtName.value))
+const nearby = ref(null)
+let nearbySeq = 0
+
+watch(() => [form.districtId, form.location], async () => {
+  const seq = ++nearbySeq
+  nearby.value = null
+  if (!form.districtId || !form.location) return
+  try {
+    const result = await getNearbyWorkers(form.districtId, form.location)
+    if (seq === nearbySeq) nearby.value = result
+  } catch { /* goi y khong bat buoc */ }
+})
+
+const nearbyText = computed(() => {
+  const n = nearby.value
+  if (!n) return ''
+  if (n.withinRadius) return `Có ${n.withinRadius} nhân viên trong vòng ${formatKm(n.radiusKm)}, người gần nhất cách khoảng ${formatKm(n.nearestKm)}.`
+  if (n.inDistrict) return `Có ${n.inDistrict} nhân viên nhận việc ở ${districtName.value}.`
+  return `Hiện chưa có nhân viên nào nhận việc ở ${districtName.value}. Bạn vẫn đặt được, đơn sẽ tự hết hạn nếu không ai nhận.`
+})
+
 // ----- Gui don -----
 const saving = ref(false)
 const submitError = ref('')
@@ -191,7 +229,11 @@ async function submit() {
   >
     Quay lại dịch vụ
   </v-btn>
-  <h1 class="text-h5 mb-4">Đặt lịch dọn dẹp</h1>
+  <h1 class="text-h5">Đặt lịch dọn dẹp</h1>
+  <p class="text-body-2 text-medium-emphasis mt-1 mb-5">
+    <template v-if="service">{{ service.name }} · {{ priceText(service) }}</template>
+    <template v-else>Chọn giờ và địa chỉ, hệ thống sẽ tìm nhân viên cho bạn.</template>
+  </p>
 
   <v-progress-linear v-if="loading" indeterminate color="primary" />
 
@@ -211,8 +253,8 @@ async function submit() {
     <v-col cols="12" md="7">
       <v-form ref="formRef" @submit.prevent="submit">
         <v-card class="mb-4">
-          <v-card-title class="text-subtitle-1 font-weight-bold">1. Thời gian</v-card-title>
-          <v-card-text>
+          <h2 class="step"><span>1</span>Thời gian</h2>
+          <v-card-text class="pt-2">
             <v-row dense>
               <v-col cols="12" sm="6">
                 <v-text-field
@@ -240,7 +282,7 @@ async function submit() {
                   v-model="form.quantity"
                   type="number"
                   :label="`Số ${unit}`"
-                  :suffix="unit"
+                  class="quantity"
                   :min="service.minQuantity"
                   :max="service.maxQuantity"
                   :step="quantityStep"
@@ -248,7 +290,20 @@ async function submit() {
                   persistent-hint
                   :rules="quantityRules"
                   :error-messages="fieldErrors.quantity"
-                />
+                >
+                  <template #prepend>
+                    <v-btn
+                      icon="mdi-minus" variant="outlined" size="44" aria-label="Giảm số lượng"
+                      :disabled="Number(form.quantity) <= service.minQuantity" @click="changeQuantity(-1)"
+                    />
+                  </template>
+                  <template #append>
+                    <v-btn
+                      icon="mdi-plus" variant="outlined" size="44" aria-label="Tăng số lượng"
+                      :disabled="Number(form.quantity) >= service.maxQuantity" @click="changeQuantity(1)"
+                    />
+                  </template>
+                </v-text-field>
               </v-col>
             </v-row>
             <p class="text-caption text-medium-emphasis mt-2 mb-0">
@@ -258,8 +313,8 @@ async function submit() {
         </v-card>
 
         <v-card class="mb-4">
-          <v-card-title class="text-subtitle-1 font-weight-bold">2. Địa chỉ và liên hệ</v-card-title>
-          <v-card-text>
+          <h2 class="step"><span>2</span>Địa chỉ và liên hệ</h2>
+          <v-card-text class="pt-2">
             <v-select
               v-model="form.districtId"
               :items="districts"
@@ -274,9 +329,22 @@ async function submit() {
               v-model="form.addressDetail"
               label="Địa chỉ cụ thể (số nhà, ngõ, đường)"
               counter="300"
+              hint="Địa chỉ cụ thể và số điện thoại chỉ hiện với nhân viên đã nhận đơn của bạn."
+              persistent-hint
+              class="mb-4"
               :rules="[rules.required('Vui lòng nhập địa chỉ'), rules.minLength(5), rules.maxLength(300)]"
               :error-messages="fieldErrors.addressDetail"
             />
+            <div class="mb-6">
+              <div class="font-weight-medium">Ghim nhà trên bản đồ (không bắt buộc)</div>
+              <p class="text-body-2 text-medium-emphasis mb-2">
+                Bấm vào bản đồ đúng chỗ nhà bạn để nhân viên ở gần thấy đơn trước và dễ tìm đường.
+              </p>
+              <LocationPicker v-model="form.location" :focus="mapFocus" label="Bản đồ ghim vị trí nhà" :error-messages="fieldErrors.latitude" />
+              <v-alert v-if="nearbyText" :type="nearby.inDistrict ? 'success' : 'warning'" variant="tonal" density="compact" class="mt-3" data-testid="nearby">
+                {{ nearbyText }}
+              </v-alert>
+            </div>
             <v-row dense>
               <v-col cols="12" sm="6">
                 <v-text-field
@@ -298,7 +366,7 @@ async function submit() {
             </v-row>
             <v-textarea
               v-model="form.note"
-              label="Ghi chú cho nhân viên (không bắt buộc)"
+              label="Ghi chú (không bắt buộc)"
               placeholder="Ví dụ: nhà có thú cưng, cần mang thêm khăn lau kính..."
               rows="2"
               auto-grow
@@ -310,13 +378,20 @@ async function submit() {
         </v-card>
 
         <v-card class="mb-4">
-          <v-card-title class="text-subtitle-1 font-weight-bold">3. Thanh toán</v-card-title>
-          <v-card-text>
-            <v-radio-group v-model="form.paymentMethod" hide-details>
-              <v-radio v-for="(text, value) in PAYMENT_METHODS" :key="value" :value="value" :label="text" />
+          <h2 class="step"><span>3</span>Thanh toán</h2>
+          <v-card-text class="pt-2">
+            <v-radio-group v-model="form.paymentMethod" hide-details class="payment" aria-label="Cách thanh toán">
+              <v-radio
+                v-for="(text, value) in PAYMENT_METHODS"
+                :key="value"
+                :value="value"
+                :label="text"
+                color="primary"
+                :class="{ selected: form.paymentMethod === value }"
+              />
             </v-radio-group>
             <p v-if="form.paymentMethod === 'BankTransfer'" class="text-caption text-medium-emphasis mt-2 mb-0">
-              Số tài khoản của nhân viên sẽ hiện trong đơn khi đã có người nhận.
+              Số tài khoản HomeClean sẽ hiện trong đơn khi đã có nhân viên nhận. Bạn chuyển khoản sau khi xong việc.
             </p>
           </v-card-text>
         </v-card>
@@ -329,11 +404,11 @@ async function submit() {
         </v-alert>
 
         <!-- Man hinh nho: khung tong tien nam duoi form -> nhac lai tong tien ngay tren nut -->
-        <v-sheet v-if="quote && !quoteError" class="d-flex d-md-none justify-space-between align-center pa-3 mb-3" color="blue-lighten-5" rounded>
+        <v-sheet v-if="quote && !quoteError" class="d-flex d-md-none justify-space-between align-center pa-3 mb-3" color="primary-soft" rounded>
           <span class="font-weight-bold">Tổng tiền</span>
           <span class="text-h6 text-primary font-weight-bold">{{ formatMoney(quote.totalPrice) }}</span>
         </v-sheet>
-        <v-btn type="submit" color="primary" size="large" block :loading="saving">
+        <v-btn type="submit" color="primary" variant="flat" size="large" block :loading="saving">
           Xác nhận đặt lịch
         </v-btn>
         <p class="text-caption text-medium-emphasis text-center mt-2">
@@ -345,7 +420,7 @@ async function submit() {
     <!-- Tom tat + tong tien (tinh boi server) -->
     <v-col cols="12" md="5">
       <v-card class="booking-summary">
-        <ServiceImage :src="service.imageUrl" :alt="service.name" height="140" />
+        <ServiceImage :src="service.imageUrl" :alt="service.name" :category-id="service.categoryId" height="180" />
         <v-card-item>
           <v-card-title class="text-wrap">{{ service.name }}</v-card-title>
           <v-card-subtitle>{{ priceText(service) }}</v-card-subtitle>
@@ -398,10 +473,74 @@ async function submit() {
 </template>
 
 <style scoped>
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 16px 8px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.step span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.12);
+}
+.quantity :deep(input) {
+  text-align: center;
+  font-weight: 700;
+  appearance: textfield;
+}
+.quantity :deep(input)::-webkit-inner-spin-button,
+.quantity :deep(input)::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.quantity :deep(.v-input__prepend),
+.quantity :deep(.v-input__append) {
+  padding-top: 2px;
+  margin-inline: 0;
+}
+.quantity :deep(.v-input__prepend) {
+  margin-inline-end: 8px;
+}
+.quantity :deep(.v-input__append) {
+  margin-inline-start: 8px;
+}
+.quantity :deep(.v-btn) {
+  border-color: rgba(var(--v-border-color), 0.4);
+}
+/* Hai o chon lon thay cho hai nut tron nho (van la radio nen dung duoc ban phim) */
+.payment :deep(.v-selection-control-group) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.payment :deep(.v-radio) {
+  grid-area: auto; /* Vuetify dat san grid-area: control -> hai o de len nhau */
+  border: 1px solid rgba(var(--v-border-color), 0.4);
+  border-radius: 8px;
+  padding: 2px 8px;
+}
+.payment :deep(.v-radio.selected) {
+  border-color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-primary-soft));
+}
+.payment :deep(.v-label) {
+  width: 100%;
+  opacity: 1;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
 @media (min-width: 960px) {
   .booking-summary {
     position: sticky;
-    top: 80px;
+    top: 88px;
   }
 }
 </style>

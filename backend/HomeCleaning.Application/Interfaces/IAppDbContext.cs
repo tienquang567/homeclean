@@ -1,5 +1,6 @@
 using HomeCleaning.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace HomeCleaning.Application.Interfaces;
@@ -19,9 +20,14 @@ public interface IAppDbContext
     DbSet<Booking> Bookings { get; }
     DbSet<BookingStatusHistory> BookingStatusHistories { get; }
     DbSet<Review> Reviews { get; }
+    DbSet<WalletTransaction> WalletTransactions { get; }
+    DbSet<WalletRequest> WalletRequests { get; }
 
     /// <summary>Dung cho transaction (BeginTransactionAsync) va kiem tra ket noi.</summary>
     DatabaseFacade Database { get; }
+
+    /// <summary>Dung o job nen (D47) de bo cac thay doi chua luu duoc sau moi don.</summary>
+    ChangeTracker ChangeTracker { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

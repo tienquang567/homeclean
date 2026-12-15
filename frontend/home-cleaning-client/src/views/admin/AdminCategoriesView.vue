@@ -95,20 +95,25 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="d-flex align-center mb-4">
-    <h1 class="text-h5">Danh mục dịch vụ</h1>
+  <div class="d-flex align-center flex-wrap ga-3 mb-5">
+    <div>
+      <h1 class="text-h5">Danh mục dịch vụ</h1>
+      <p class="text-body-2 text-medium-emphasis mt-1 mb-0">Tắt danh mục thì mọi dịch vụ bên trong bị ẩn với khách.</p>
+    </div>
     <v-spacer />
     <v-btn color="primary" prepend-icon="mdi-plus" @click="openDialog()">Thêm danh mục</v-btn>
   </div>
 
   <v-alert v-if="loadError" type="error" variant="tonal" density="compact" class="mb-4">{{ loadError }}</v-alert>
 
-  <v-card>
+  <v-card class="pa-4">
     <v-data-table
       :headers="headers"
       :items="items"
       :loading="loading"
       :items-per-page="-1"
+      :mobile="null"
+      mobile-breakpoint="md"
       hide-default-footer
       no-data-text="Chưa có danh mục"
       loading-text="Đang tải..."

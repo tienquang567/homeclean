@@ -76,6 +76,12 @@ namespace HomeCleaning.Infrastructure.Data.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("float");
+
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -160,6 +166,8 @@ namespace HomeCleaning.Infrastructure.Data.Migrations
 
                     b.ToTable("Bookings", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Bookings_Location", "([Latitude] IS NULL AND [Longitude] IS NULL) OR ([Latitude] IS NOT NULL AND [Longitude] IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_Bookings_Quantity", "[Quantity] > 0");
 
                             t.HasCheckConstraint("CK_Bookings_Schedule", "[ScheduledEnd] > [ScheduledStart]");
@@ -561,6 +569,131 @@ namespace HomeCleaning.Infrastructure.Data.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("HomeCleaning.Core.Entities.WalletRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AdminNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("BankInfo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ProcessedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("WorkerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessedByUserId");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.HasIndex("WorkerId", "Type")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'Pending'");
+
+                    b.ToTable("WalletRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WalletRequests_Amount", "[Amount] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HomeCleaning.Core.Entities.WalletTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("BookingId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("CommissionRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("decimal(5,4)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("RequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("WorkerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasFilter("[BookingId] IS NOT NULL");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique()
+                        .HasFilter("[RequestId] IS NOT NULL");
+
+                    b.HasIndex("WorkerId", "CreatedAt");
+
+                    b.ToTable("WalletTransactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WalletTransactions_Amount", "[Amount] <> 0");
+
+                            t.HasCheckConstraint("CK_WalletTransactions_Source", "([BookingId] IS NOT NULL AND [RequestId] IS NULL) OR ([BookingId] IS NULL AND [RequestId] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("HomeCleaning.Core.Entities.WorkerArea", b =>
                 {
                     b.Property<int>("WorkerId")
@@ -601,6 +734,12 @@ namespace HomeCleaning.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<double?>("BaseLatitude")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("BaseLongitude")
+                        .HasColumnType("float");
+
                     b.Property<int>("CancelledByWorkerCount")
                         .HasColumnType("int");
 
@@ -631,6 +770,8 @@ namespace HomeCleaning.Infrastructure.Data.Migrations
                     b.ToTable("WorkerProfiles", null, t =>
                         {
                             t.HasCheckConstraint("CK_WorkerProfiles_AvgRating", "[AvgRating] >= 0 AND [AvgRating] <= 5");
+
+                            t.HasCheckConstraint("CK_WorkerProfiles_BaseLocation", "([BaseLatitude] IS NULL AND [BaseLongitude] IS NULL) OR ([BaseLatitude] IS NOT NULL AND [BaseLongitude] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_WorkerProfiles_ExperienceYears", "[ExperienceYears] >= 0");
                         });
@@ -708,6 +849,49 @@ namespace HomeCleaning.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("HomeCleaning.Core.Entities.WalletRequest", b =>
+                {
+                    b.HasOne("HomeCleaning.Core.Entities.User", "ProcessedByUser")
+                        .WithMany()
+                        .HasForeignKey("ProcessedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HomeCleaning.Core.Entities.WorkerProfile", "Worker")
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProcessedByUser");
+
+                    b.Navigation("Worker");
+                });
+
+            modelBuilder.Entity("HomeCleaning.Core.Entities.WalletTransaction", b =>
+                {
+                    b.HasOne("HomeCleaning.Core.Entities.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HomeCleaning.Core.Entities.WalletRequest", "Request")
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HomeCleaning.Core.Entities.WorkerProfile", "Worker")
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Request");
+
+                    b.Navigation("Worker");
                 });
 
             modelBuilder.Entity("HomeCleaning.Core.Entities.WorkerArea", b =>

@@ -19,6 +19,8 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<BookingStatusHistory> BookingStatusHistories => Set<BookingStatusHistory>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
+    public DbSet<WalletRequest> WalletRequests => Set<WalletRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

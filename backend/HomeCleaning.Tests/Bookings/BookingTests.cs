@@ -368,7 +368,7 @@ public class BookingTests
     }
 
     [Fact]
-    public async Task BK11_WorkerInfo_OnlyAfterAccepted_BankInfoOnlyForTransfer()
+    public async Task BK11_WorkerInfo_OnlyAfterAccepted_TransferGoesToPlatform()
     {
         var (token, _) = await NewCustomerAsync();
         var serviceId = await CreateServiceAsync();
@@ -379,6 +379,7 @@ public class BookingTests
         var pending = await (await _client.SendAsync(HttpMethod.Get, $"{Url}/{transfer}", token)).ReadJsonAsync();
         Assert.Equal(JsonValueKind.Null, pending.GetProperty("worker").ValueKind);
         Assert.Equal(JsonValueKind.Null, pending.GetProperty("workerName").ValueKind);
+        Assert.Equal(JsonValueKind.Null, pending.GetProperty("transferBankInfo").ValueKind);
 
         await AssignWorkerAsync(cash);
         await AssignWorkerAsync(transfer);
@@ -387,11 +388,12 @@ public class BookingTests
         var cashWorker = cashJson.GetProperty("worker");
         Assert.Equal("Nguyễn Văn Test", cashWorker.GetProperty("fullName").GetString());
         Assert.Equal(ValidPhone, cashWorker.GetProperty("phone").GetString());
-        Assert.Equal(JsonValueKind.Null, cashWorker.GetProperty("bankInfo").ValueKind);
+        Assert.Equal(JsonValueKind.Null, cashJson.GetProperty("transferBankInfo").ValueKind);
 
-        var transferWorker = (await (await _client.SendAsync(HttpMethod.Get, $"{Url}/{transfer}", token)).ReadJsonAsync())
-            .GetProperty("worker");
-        Assert.StartsWith("Vietcombank", transferWorker.GetProperty("bankInfo").GetString());
+        // D56: tai khoan HomeClean, khong phai tai khoan cua nhan vien
+        var transferJson = await (await _client.SendAsync(HttpMethod.Get, $"{Url}/{transfer}", token)).ReadJsonAsync();
+        Assert.Contains("HOMECLEAN", transferJson.GetProperty("transferBankInfo").GetString());
+        Assert.False(transferJson.GetProperty("worker").TryGetProperty("bankInfo", out _));
 
         var list = await (await _client.SendAsync(HttpMethod.Get, $"{Url}?status=Confirmed", token)).ReadJsonAsync();
         Assert.Equal("Nguyễn Văn Test", list.GetProperty("items")[0].GetProperty("workerName").GetString());

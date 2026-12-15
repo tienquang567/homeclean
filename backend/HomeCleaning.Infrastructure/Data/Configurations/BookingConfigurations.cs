@@ -14,6 +14,8 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
             t.HasCheckConstraint("CK_Bookings_Quantity", "[Quantity] > 0");
             t.HasCheckConstraint("CK_Bookings_TotalPrice", "[TotalPrice] >= 0");
             t.HasCheckConstraint("CK_Bookings_Schedule", "[ScheduledEnd] > [ScheduledStart]");
+            t.HasCheckConstraint("CK_Bookings_Location",
+                "([Latitude] IS NULL AND [Longitude] IS NULL) OR ([Latitude] IS NOT NULL AND [Longitude] IS NOT NULL)");
         });
         b.HasKey(x => x.Id);
 

@@ -33,6 +33,9 @@ public class Booking
     // --- Dia diem va lien he ---
     public int DistrictId { get; set; }
     public string AddressDetail { get; set; } = string.Empty;
+    /// <summary>Vi tri khach ghim tren ban do (D57), co the trong. Lo ra cho nhan vien chua nhan don thi phai lam mo.</summary>
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public string ContactName { get; set; } = string.Empty;
     public string ContactPhone { get; set; } = string.Empty;
     public string? Note { get; set; }
